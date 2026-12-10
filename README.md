@@ -6,7 +6,11 @@
 
 Sway shows how many members it takes to pass or block a proposal in a DAO on Gno.land, following every hand-over of votes. With the Sway guard on, the DAO refuses any hand-over that would let one member pass proposals alone. Sway also gives one plain answer (Red, Amber, Green or Grey), shows the exact path behind it, answers "what if" before anyone acts, and keeps a dated on-chain history of every shift in power.
 
-Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1`).
+Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1`). Sway is not a DAO: it guards any DAO that keeps its votes in the Sway ledger.
+
+**No wallet needed to look.** Open https://sway-guard.vercel.app or the Sway checker below in any browser.
+
+Sway is an independent community project. It is not affiliated with or endorsed by Gno.land.
 
 ## Live on Onyx
 
@@ -72,6 +76,16 @@ gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/
 
 Watch each change on the Playground DAO page and its Sway check page.
 
+## Use Sway from an AI agent (gnomcp)
+
+Sway is ready for AI agents that use gnomcp, the Gno.land MCP server (https://mcp.gno.dev). The skill in `skills/sway-check/SKILL.md` tells an agent to ask Sway before it hands over votes or votes on a treasury payout in any Gno DAO. It only reads the chain:
+
+- Verdict and numbers: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway", path="json/<DAO path>")`
+- Verdict only: `gno_eval(path="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway", expr="Verdict(\"<DAO path>\")")`
+- Before a hand-over: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway", path="whatif/<from>/<to>/<DAO path>")`
+
+If a hand-over would turn the DAO Red, the agent says so and waits for the user before signing. A Grey verdict is never treated as safe.
+
 ## For judges
 
 The Gnome Tavern criteria, and where to check each one in Sway:
@@ -136,6 +150,19 @@ DAO realm ──uses──> p/.../sway/ledger  (members, votes, hand-overs, guar
 3. Sway works out the numbers, records a history line when the verdict changes, and serves the pages through `Render`.
 4. The ledger can run the **Sway guard**: it refuses any hand-over or vote change that would turn a Green or Amber DAO Red. In the demo DAOs the guard setting is fixed at creation. In a real DAO, turning the guard off should itself need a group vote.
 
+### What the code enforces
+
+| Rule | How it is enforced |
+|---|---|
+| A realm can only report about itself | `Report` reads the caller with `cur.Previous().PkgPath()` and refuses calls that do not come from a realm |
+| No hand-over may let one member decide alone (guard on) | `ledger.Delegate` works out the result first and refuses a change that turns Green or Amber into Red |
+| No vote change may do it either (guard on) | `ledger.SetWeight` runs the same check |
+| Hand-overs only between members, with no loops | `ledger.Delegate` refuses a hand-over to or from a non-member, and any change that would make the verdict Grey (a loop, or a chain longer than 32 steps) |
+| A member who handed votes away cannot vote | `demokit.Vote` refuses it: the votes are cast by whoever holds them now |
+| A proposal pays out only if it passes right now | `demokit.Execute` counts yes votes with the current hand-overs |
+| Names cannot inject text into pages | member names allow only letters, digits, `_` and `-`, 1 to 64 characters (`ledger.ValidID`) |
+| Storage stays bounded | at most 200 members per ledger, 100 history lines per DAO, hand-over chains of at most 32 steps |
+
 ### The voting model, stated exactly
 
 - Each member has a whole number of votes.
@@ -190,6 +217,7 @@ r/guardeddao  demo DAO with the guard on: the takeover is refused (with a test)
 r/demodao     the first demo DAO, without a treasury (with a test)
 r/playground  open demo DAO: anyone can try the takeover and reset it (with a test)
 web/          the Sway web page (one HTML file)
+skills/      the sway-check skill for gnomcp AI agents
 scripts/     setup, local demo and testnet deploy scripts
 gnowork.toml workspace file so local packages find each other
 ```
@@ -257,5 +285,6 @@ Edit `ADDR` and `KEY` at the top of `scripts/deploy.sh` first.
 - **One voting model.** Weighted votes, one pass rule, whole-vote hand-overs. Quorum, abstentions, vetoes and tiered caps are not modelled yet.
 - **Self-reported data.** Each DAO reports its own numbers. Gno guarantees which realm sent a report, and the DAO's source code is public, so anyone can check how it reports. Sway cannot check a realm that does not use the ledger.
 - **What the guard covers.** The guard blocks hand-overs and vote changes made through the ledger. It cannot stop a takeover that bypasses the ledger, and it does not model tokens borrowed inside a single transaction (flash loans).
+- **People, not wallets.** Sway counts who controls the votes. One person who splits votes across many wallets looks like many members. Sway cannot tell people apart; that needs an identity layer.
 - **GovDAO.** Gno's own GovDAO does not let outside realms read its member list on chain, so it is not checked here.
 - **Demo members and points.** The five demo members are names controlled by the demo operator so the story can be shown with one wallet, and the treasury holds demo points, not real coins. Real accounts can `Join`, `Delegate`, `Undelegate`, `Propose` and `Vote` themselves.
