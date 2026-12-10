@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sway: stops quiet takeovers in Gno DAOs</title>
+<meta name="description" content="Sway shows how many members it takes to pass a proposal in a Gno DAO, and refuses any hand-over of votes that would let one member decide alone.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 width=%2222%22 height=%2222%22 aria-hidden=%22true%22%3E%3Cg transform=%22rotate(-14 12 12)%22%3E%3Crect x=%222%22 y=%229%22 width=%2210%22 height=%226%22 rx=%221.5%22 fill=%22%237d89ff%22/%3E%3Crect x=%2212.6%22 y=%229%22 width=%225%22 height=%226%22 rx=%221.2%22 fill=%22%234fb3c8%22/%3E%3Crect x=%2218.2%22 y=%229%22 width=%223.8%22 height=%226%22 rx=%221.2%22 fill=%22%23a58be8%22/%3E%3C/g%3E%3Crect x=%2211.4%22 y=%224%22 width=%221.2%22 height=%2216%22 rx=%22.6%22 fill=%22%23e6e8f0%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,600;125,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #15192b;
+  --surface: #1c2238;
+  --line: #2a3150;
+  --text: #e6e8f0;
+  --muted: #9aa3b8;
+  --brand: #7d89ff;
+  --green: #39a876;
+  --amber: #e0a52b;
+  --red: #e0574b;
+  --grey: #8a93a6;
+  --m-bob: #7d89ff;
+  --m-ann: #4fb3c8;
+  --m-cy: #a58be8;
+  --m-di: #d28bb3;
+  --m-ed: #8fa3bf;
+  --radius-s: 6px;
+  --radius-l: 14px;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Public Sans", "Segoe UI", Arial, sans-serif;
+}
+[data-theme="light"] {
+  --bg: #f2f3f7;
+  --surface: #ffffff;
+  --line: #d9dce6;
+  --text: #171b2c;
+  --muted: #5a6276;
+  --brand: #4a56e2;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15px/1.6 var(--body);
+}
+a { color: var(--brand); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+/* top bar */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+.mark { display: inline-flex; align-items: center; gap: 9px; font: 600 20px/1 var(--display); font-stretch: 125%; letter-spacing: -0.01em; color: var(--text); text-decoration: none; }
+.top nav { display: flex; gap: 20px; align-items: center; font-size: 14px; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--text); }
+.theme { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: var(--radius-s); padding: 5px 10px; font: 500 13px var(--body); cursor: pointer; }
+
+/* hero */
+.hero { padding: 40px 0 28px; }
+.hero h1 {
+  font: 600 clamp(30px, 4.6vw, 50px)/1.08 var(--display);
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+  max-width: 21ch;
+  text-wrap: balance;
+}
+.hero p.lead { color: var(--muted); max-width: 60ch; margin: 0 0 6px; font-size: 16px; }
+.hero p.sub { color: var(--muted); font-size: 14px; margin: 0; }
+
+/* simulator */
+.sim { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 22px; }
+.sim-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: baseline; justify-content: space-between; }
+.sim-head h2 { font: 600 18px/1.3 var(--display); font-stretch: 112%; margin: 0; }
+.guard { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; user-select: none; }
+.guard input { width: 18px; height: 18px; accent-color: var(--brand); }
+
+.bar-wrap { position: relative; margin: 26px 0 40px; }
+.bar { display: flex; height: 54px; border-radius: var(--radius-s); overflow: hidden; background: var(--line); }
+.seg { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; color: #10131f; font-size: 13px; line-height: 1.2; white-space: nowrap; overflow: hidden; transition: flex-basis .5s ease; border-right: 2px solid var(--surface); }
+.seg:last-child { border-right: 0; }
+.seg b { font-weight: 600; }
+.half { position: absolute; top: -10px; bottom: -10px; left: 50%; width: 2px; background: var(--text); }
+.half span { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.scale { margin-top: 14px; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 4px; }
+.btn { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 9px 14px; font: 500 14px var(--body); cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--brand); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.quiet { color: var(--muted); }
+
+.readout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; margin-top: 18px; }
+.panel { border-top: 1px solid var(--line); padding-top: 14px; }
+.verdict { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.pill { font: 600 13px/1 var(--display); font-stretch: 112%; padding: 7px 11px; border-radius: 999px; color: #10131f; }
+.pill.green { background: var(--green); } .pill.amber { background: var(--amber); } .pill.red { background: var(--red); } .pill.grey { background: var(--grey); }
+.verdict-line { font-size: 14px; }
+.nums { display: flex; gap: 22px; margin: 10px 0; font-size: 14px; color: var(--muted); }
+.nums strong { display: block; font: 500 19px/1.2 var(--display); color: var(--text); }
+.path { font-size: 14px; color: var(--muted); margin: 0; }
+.treasury { font-size: 14px; }
+.treasury .amt { font: 500 19px/1.2 var(--display); display: block; margin: 2px 0 6px; }
+.status { font-size: 14px; margin: 0; }
+.msg { margin: 14px 0 0; padding: 10px 12px; border-radius: var(--radius-s); font-size: 14px; border: 1px solid var(--line); min-height: 44px; }
+.msg.bad { border-color: var(--red); }
+.msg.good { border-color: var(--green); }
+
+/* sections */
+section.block { padding: 48px 0 8px; }
+section.block h2 { font: 600 24px/1.2 var(--display); font-stretch: 112%; letter-spacing: -0.01em; margin: 0 0 14px; }
+section.block p { max-width: 68ch; color: var(--muted); margin: 0 0 12px; }
+.steps { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: s; }
+.steps li { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; font-size: 14px; color: var(--muted); counter-increment: s; }
+.steps li::before { content: counter(s); display: block; font: 600 15px var(--display); color: var(--text); margin-bottom: 4px; }
+.steps li b { color: var(--text); font-weight: 600; }
+
+.live { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+.dao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.dao h3 { margin: 0; font: 600 16px/1.3 var(--display); font-stretch: 112%; }
+.dao p { margin: 0; font-size: 14px; color: var(--muted); }
+.dao .links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 14px; margin-top: auto; padding-top: 6px; }
+.dao .state { font-size: 13px; color: var(--muted); min-height: 20px; display: flex; align-items: center; gap: 8px; }
+.dao .state .pill { font-size: 12px; padding: 5px 9px; }
+.dao .path { font-size: 12px; color: var(--muted); word-break: break-all; }
+.live-status { font-size: 13px; }
+.note { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 10px; }
+.two h3 { font: 600 16px var(--display); font-stretch: 112%; margin: 0 0 8px; }
+.two ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+.two li { margin-bottom: 6px; }
+
+.cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 14px; }
+.case { font-size: 14px; color: var(--muted); }
+.case b { display: block; font: 500 19px/1.2 var(--display); color: var(--text); margin-bottom: 4px; }
+
+footer { margin: 56px 0 0; padding: 22px 0 32px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
+
+@media (max-width: 760px) {
+  .top nav a.hide-s { display: none; }
+  .readout, .two, .steps, .live, .cases { grid-template-columns: 1fr; }
+  .seg { padding: 0 6px; font-size: 12px; }
+  .bar { height: 50px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .btn { padding: 9px 10px; font-size: 13px; }
+  .nums { gap: 12px; display: grid; grid-template-columns: repeat(3, 1fr); font-size: 12px; line-height: 1.35; }
+  .nums strong { font-size: 15px; white-space: nowrap; }
+  .treasury .amt { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .seg { transition: none; } }
+
+.live-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 10px; }
+.live-line:hover { color: var(--text); border-color: var(--brand); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--grey); }
+.live-line.on .dot { background: var(--green); box-shadow: 0 0 0 0 rgba(57,168,118,.6); animation: ping 2.4s ease-out infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(57,168,118,.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(57,168,118,0); } }
+.pill { transition: background-color .4s ease; }
+.msg { transition: border-color .3s ease, background-color .6s ease; }
+.msg.bad.flash { animation: shake .36s ease; background: rgba(224,87,75,.12); }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+.play .steps li { opacity: .35; transition: opacity .5s ease, border-color .5s ease; }
+.play .steps li.lit { opacity: 1; border-left-color: var(--brand); }
+.play .steps li.lit::before { color: var(--brand); }
+.dao p:not(.path) { min-height: 3.2em; }
+.dao .state { margin-top: 2px; }
+@media (max-width: 760px) { .dao p:not(.path) { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .live-line.on .dot { animation: none; }
+  .msg.bad.flash { animation: none; }
+  .pill, .msg { transition: none; }
+}
+.try { margin: 16px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; max-width: 76ch; }
+.try li { margin-bottom: 8px; }
+code { font: 13px/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--text); }
+.try code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 14px 16px; overflow-x: auto; margin: 10px 0 0; max-width: 100%; }
+pre code { font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="#"><svg class="logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g transform="rotate(-14 12 12)"><rect x="2" y="9" width="10" height="6" rx="1.5" fill="#7d89ff"/><rect x="12.6" y="9" width="5" height="6" rx="1.2" fill="#4fb3c8"/><rect x="18.2" y="9" width="3.8" height="6" rx="1.2" fill="#a58be8"/></g><rect x="11.4" y="4" width="1.2" height="16" rx=".6" fill="currentColor"/></svg><span>Sway</span></a>
+    <nav aria-label="Main">
+      <a class="hide-s" href="#how">How it works</a>
+      <a class="hide-s" href="#live">Live on Onyx</a>
+      <a class="hide-s" href="#try">Try it</a>
+      <a href="https://github.com/investor567768/sway">Code</a>
+      <button class="theme" id="theme" type="button" aria-label="Switch light or dark mode">Light</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>One member should never be able to empty the treasury alone.</h1>
+      <p class="lead">Sway shows how many members it takes to pass a proposal in a Gno DAO, and refuses any hand-over of votes that would let one member decide alone.</p>
+      <p class="sub">Auditors read the code. Sway reads the power.</p>
+      <a class="live-line" id="live-line" href="#live"><span class="dot" aria-hidden="true"></span><span id="live-line-text">Live on the Onyx testnet</span></a>
+
+      <div class="sim" aria-label="Try the takeover">
+        <div class="sim-head">
+          <h2>Try the takeover</h2>
+          <label class="guard"><input type="checkbox" id="guard" checked> <span id="glabel">Sway guard on</span></label>
+        </div>
+
+        <div class="bar-wrap">
+          <div class="half" aria-hidden="true"><span>more than 50 of 100 votes passes a proposal</span></div>
+          <div class="bar" id="bar" role="img" aria-label="Votes held by each member"></div>
+        </div>
+        
+
+        <div class="actions">
+          <button class="btn" id="a-ann" type="button">Ann hands her votes to Bob</button>
+          <button class="btn" id="a-di" type="button">Di hands her votes to Bob</button>
+          <button class="btn" id="a-exec" type="button">Bob tries to pay himself</button>
+          <button class="btn quiet" id="a-reset" type="button">Start again</button>
+        </div>
+
+        <div class="readout">
+          <div class="panel">
+            <div class="verdict"><span class="pill" id="pill"></span><span class="verdict-line" id="vline"></span></div>
+            <div class="nums">
+              <div><strong id="pass"></strong>to pass a proposal</div>
+              <div><strong id="block"></strong>to block one</div>
+              <div><strong id="top"></strong>largest share</div>
+            </div>
+            <p class="path" id="path"></p>
+          </div>
+          <div class="panel treasury">
+            Treasury
+            <span class="amt" id="treasury"></span>
+            <p class="status" id="prop"></p>
+          </div>
+        </div>
+        <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      </div>
+      <p class="note">This box is a copy that runs in your browser. The same takeover runs for real on the Onyx testnet in the <a id="l-open" href="#live">Open DAO</a> and the <a id="l-guard" href="#live">Guarded DAO</a>.</p>
+    </section>
+
+    <section class="block" id="how">
+      <h2>How Sway stops it</h2>
+      <p>The DAO keeps its votes in the Sway ledger, a Gno package. Every hand-over goes through it, and there is no other way to move votes in that DAO.</p>
+      <ol class="steps">
+        <li><b>A member asks to hand over votes.</b> Di asks the DAO to give her 15 votes to Bob.</li>
+        <li><b>Sway counts first.</b> It works out the result before saving anything: Bob would hold 65 of 100 votes, enough to pass proposals alone.</li>
+        <li><b>Refuse or save.</b> With the guard on, the request fails and nothing changes. Otherwise the change is saved, and the new verdict and its cause go into the on-chain history.</li>
+      </ol>
+    </section>
+
+    <section class="block" id="live">
+      <h2>Live on the Onyx testnet</h2>
+      <p>Every realm below reports to the Sway checker on chain. This list is read from the chain when the page opens, so a new DAO that uses the Sway ledger shows up here by itself. The demo DAOs use demo members, and their points are not real coins.</p>
+      <p class="live-status" id="live-status" role="status">Reading the chain…</p>
+      <div class="live" id="live-list"></div>
+    </section>
+
+    <section class="block" id="try">
+      <h2>Try it yourself on chain</h2>
+      <p>The Playground DAO is open to everyone. Any account can act for the demo members, join with its own votes, turn the guard off and on, and reset it. You need a Gno key with a little test GNOT from the faucet.</p>
+      <ol class="try">
+        <li><code>Hand ann bob</code>: Ann hands her 20 votes to Bob. Bob now holds 50 of 100.</li>
+        <li><code>Hand di bob</code>: Di tries to hand her 15 votes to Bob. The guard refuses it on chain.</li>
+        <li><code>Guard false</code> then <code>Hand di bob</code> again. Now it goes through, and Sway shows Red.</li>
+        <li><code>ProposeFor bob bob 1000</code>, <code>VoteFor 1 bob</code>, <code>Execute 1</code>: Bob empties the treasury alone.</li>
+        <li><code>Join 30</code>: join with your own account, then hand demo votes to your address and watch the guard stop you.</li>
+        <li><code>Reset</code>: everything goes back to the start.</li>
+      </ol>
+      <p class="note" style="margin-top:14px">Each step is one call. For example, step 1:</p>
+      <pre><code>gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground \
+  -func Hand -args ann -args bob \
+  -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \
+  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 YOUR_KEY</code></pre>
+      <p class="note"><a href="https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground">Open the Playground DAO</a> to watch each change, or <a href="https://faucet.gno.land">get test GNOT</a>.</p>
+    </section>
+
+    <section class="block">
+      <h2>What Sway proves, and what it trusts</h2>
+      <div class="two">
+        <div>
+          <h3>Proven on chain</h3>
+          <ul>
+            <li>Which realm sent each report. Gno names the caller, so a realm can only report about itself.</li>
+            <li>The numbers: who can pass, who can block, and the path behind it.</li>
+            <li>A dated history of every change in the verdict.</li>
+            <li>The guard's refusal, made by the ledger itself.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Taken on trust</h3>
+          <ul>
+            <li>That the DAO routes its votes through the Sway ledger. Anyone can check this in the DAO's source on chain.</li>
+            <li>A DAO that does not use the ledger shows Grey. Sway does not guess.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>This happens with real money</h2>
+      <div class="cases">
+        <div class="case"><b>$24 million</b>Compound, 2024. One holder gathered votes over about three months and narrowly passed a payout to his own group's vault. It was later withdrawn.</div>
+        <div class="case"><b>$470,000</b>Build Finance DAO, 2022. One member collected enough votes to take the token contract, minting keys and treasury.</div>
+        <div class="case"><b>2 delegates</b>A study of 54 DAOs found a median of two delegates was enough to pass 50% of delegated votes.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Sway. Auditors read the code. Sway reads the power.</span>
+    <span>Built on Gno.land for the Gnome Tavern hackathon. Demo points are not real coins.</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  // Same rules as the Sway ledger: more than 1/2 of all votes passes; groups of 2 or fewer are "small".
+  var START = [["bob", 30], ["ann", 20], ["cy", 20], ["di", 15], ["ed", 15]];
+  var NAMES = { bob: "Bob", ann: "Ann", cy: "Cy", di: "Di", ed: "Ed" };
+  var state;
+
+  function reset() {
+    state = { deleg: {}, treasury: 1000, paid: false };
+    setMsg("Bob has proposed to send all 1,000 points to himself, and voted yes. Hand votes over and watch who can decide.", "");
+    render();
+  }
+
+  function analyze(deleg) {
+    var weights = {}, total = 0, i;
+    for (i = 0; i < START.length; i++) { weights[START[i][0]] = START[i][1]; total += START[i][1]; }
+    var ctl = {}, order = [];
+    for (i = 0; i < START.length; i++) {
+      var id = START[i][0], cur = id, seen = {}; seen[id] = true;
+      while (deleg[cur] && deleg[cur] !== cur) {
+        cur = deleg[cur];
+        if (seen[cur]) return { verdict: "grey" };
+        seen[cur] = true;
+      }
+      if (!ctl[cur]) { ctl[cur] = { id: cur, w: 0, parts: [] }; order.push(cur); }
+      ctl[cur].w += weights[id];
+      ctl[cur].parts.push([id, weights[id]]);
+    }
+    var list = order.map(function (k) { return ctl[k]; }).sort(function (a, b) { return b.w - a.w; });
+    var sum = 0, pass = 0, block = 0;
+    for (i = 0; i < list.length; i++) { sum += list[i].w; if (sum * 2 > total) { pass = i + 1; break; } }
+    sum = 0;
+    for (i = 0; i < list.length; i++) { sum += list[i].w; if (!((total - sum) * 2 > total)) { block = i + 1; break; } }
+    var verdict = pass === 1 ? "red" : (pass <= 2 ? "amber" : "green");
+    return { verdict: verdict, pass: pass, block: block, list: list, total: total };
+  }
+
+  var LINES = {
+    red: "One member can pass proposals alone.",
+    amber: "A small group can pass proposals.",
+    green: "No small group can pass proposals.",
+    grey: "Not enough information to say."
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function setMsg(text, kind, flash) {
+    var m = $("msg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : "");
+    if (flash) { void m.offsetWidth; m.classList.add("flash"); }
+  }
+
+  function render() {
+    var r = analyze(state.deleg);
+    var bar = $("bar"); bar.innerHTML = "";
+    r.list.forEach(function (c) {
+      var d = document.createElement("div");
+      d.className = "seg";
+      d.style.flex = "0 0 " + c.w + "%";
+      d.style.background = "var(--m-" + c.id + ")";
+      d.innerHTML = "<b>" + NAMES[c.id] + "</b><span>" + c.w + "</span>";
+      bar.appendChild(d);
+    });
+    var pill = $("pill"); pill.className = "pill " + r.verdict; pill.textContent = r.verdict.charAt(0).toUpperCase() + r.verdict.slice(1);
+    $("vline").textContent = LINES[r.verdict];
+    $("pass").textContent = r.pass + (r.pass === 1 ? " member" : " members");
+    $("block").textContent = r.block + (r.block === 1 ? " member" : " members");
+    $("top").textContent = Math.round(r.list[0].w * 100 / r.total) + "%";
+    var bob = r.list.filter(function (c) { return c.id === "bob"; })[0];
+    $("path").textContent = bob.parts.length > 1
+      ? "Bob holds " + bob.w + " votes: " + bob.parts.map(function (p) { return NAMES[p[0]] + " " + p[1]; }).join(" + ") + "."
+      : "Bob holds his own 30 votes.";
+    $("treasury").textContent = state.treasury.toLocaleString("en-US") + " points";
+    $("prop").textContent = state.paid
+      ? "Proposal: send 1,000 points to Bob. Passed and paid out."
+      : "Proposal: send 1,000 points to Bob. Bob's yes votes: " + bob.w + " of " + r.total + ".";
+    $("a-ann").disabled = !!state.deleg.ann || state.paid;
+    $("a-di").disabled = !!state.deleg.di || state.paid;
+    $("a-exec").disabled = state.paid;
+    $("bar").setAttribute("aria-label", r.list.map(function (c) { return NAMES[c.id] + " " + c.w + " votes"; }).join(", "));
+  }
+
+  function handOver(from) {
+    var before = analyze(state.deleg);
+    var next = {}; for (var k in state.deleg) next[k] = state.deleg[k];
+    next[from] = "bob";
+    var after = analyze(next);
+    if ($("guard").checked && after.verdict === "red" && before.verdict !== "red") {
+      setMsg("Refused by the Sway guard: this hand-over would let Bob pass proposals alone. Nothing changed.", "bad", true);
+      return;
+    }
+    state.deleg = next;
+    var verdictText = after.verdict === "red"
+      ? NAMES[from] + "'s votes went to Bob. Bob can now pass proposals alone."
+      : NAMES[from] + "'s votes went to Bob. A small group can now decide.";
+    setMsg(verdictText, after.verdict === "red" ? "bad" : "");
+    render();
+  }
+
+  function execute() {
+    var r = analyze(state.deleg);
+    var bob = r.list.filter(function (c) { return c.id === "bob"; })[0];
+    if (bob.w * 2 > r.total) {
+      state.treasury = 0; state.paid = true;
+      setMsg("The proposal passed with Bob's " + bob.w + " votes alone. The treasury went to Bob.", "bad", true);
+    } else {
+      setMsg("Not enough votes: Bob has " + bob.w + " of " + r.total + ". The treasury is safe.", "good");
+    }
+    render();
+  }
+
+  $("a-ann").addEventListener("click", function () { handOver("ann"); });
+  $("a-di").addEventListener("click", function () { handOver("di"); });
+  $("a-exec").addEventListener("click", execute);
+  $("a-reset").addEventListener("click", function () { $("guard").checked = true; $("glabel").textContent = "Sway guard on"; reset(); });
+  $("guard").addEventListener("change", function () {
+    $("glabel").textContent = this.checked ? "Sway guard on" : "Sway guard off";
+    setMsg(this.checked ? "Sway guard on: hand-overs that make one member decisive will be refused." : "Sway guard off: Sway only reports. Try the takeover again.", "");
+  });
+
+  // Light or dark mode, remembered when the browser allows it.
+  var root = document.documentElement, tbtn = $("theme");
+  function setTheme(t) { root.setAttribute("data-theme", t); tbtn.textContent = t === "light" ? "Dark" : "Light"; }
+  try { var saved = localStorage.getItem("sway-theme"); if (saved) setTheme(saved); } catch (e) {}
+  tbtn.addEventListener("click", function () {
+    var t = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    setTheme(t);
+    try { localStorage.setItem("sway-theme", t); } catch (e) {}
+  });
+
+  // Live list: read the Sway checker's home page from the Onyx chain and list every reporting realm.
+  var WEB = "https://onyx.testnets.gno.land/";
+  var ADDR = "g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg";
+  var SWAY = "gno.land/r/" + ADDR + "/sway";
+  var RPC = "https://rpc.onyx.testnets.gno.land";
+  var KNOWN = {};
+  KNOWN[SWAY + "/opendao"] = ["Open DAO", "Guard off. The same takeover drains its treasury."];
+  KNOWN[SWAY + "/guardeddao"] = ["Guarded DAO", "Guard on. The decisive hand-over is refused."];
+  KNOWN[SWAY + "/playground"] = ["Playground DAO", "Open to everyone. Try the takeover yourself, then reset it."];
+  KNOWN[SWAY + "/demodao"] = ["First demo DAO", "The original Green, Amber, Red story, without a treasury."];
+  var webLink = function (path) { return WEB + path.replace(/^gno\.land\//, ""); };
+  var swayWeb = webLink(SWAY);
+  $("l-open").href = webLink(SWAY + "/opendao");
+  $("l-guard").href = webLink(SWAY + "/guardeddao");
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function card(path, verdict, pass) {
+    var k = KNOWN[path];
+    var name = k ? k[0] : path.split("/").pop();
+    var desc = k ? k[1] : "A realm that reports its votes to Sway.";
+    var state = verdict
+      ? '<span class="pill ' + verdict + '">' + verdict.charAt(0).toUpperCase() + verdict.slice(1) + '</span><span>' + pass + (pass === 1 ? " member" : " members") + " can pass a proposal</span>"
+      : "";
+    return '<article class="dao"><h3>' + esc(name) + '</h3><p>' + esc(desc) + '</p>' +
+      '<div class="path">' + esc(path) + '</div><div class="state">' + state + '</div>' +
+      '<div class="links"><a href="' + esc(webLink(path)) + '">DAO page</a>' +
+      '<a href="' + esc(swayWeb + ":check/" + path) + '">Sway check</a>' +
+      '<a href="' + esc(swayWeb + ":history/" + path) + '">History</a></div></article>';
+  }
+  function showFallback() {
+    $("live-status").textContent = "This browser could not read the chain just now. The links below still open the live pages.";
+    $("live-list").innerHTML = Object.keys(KNOWN).map(function (p) { return card(p); }).join("");
+  }
+  function hex(str) {
+    var bytes = new TextEncoder().encode(str), h = "";
+    for (var i = 0; i < bytes.length; i++) h += bytes[i].toString(16).padStart(2, "0");
+    return h;
+  }
+  function decode(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function parseHome(md) {
+    var out = [], re = /^- \[([^\]]+)\]\([^)]*\): \*\*([A-Z]+)\*\*, Pass Number (\d+)/gm, m;
+    while ((m = re.exec(md)) !== null) out.push({ path: m[1], verdict: m[2].toLowerCase(), pass: parseInt(m[3], 10) });
+    return out;
+  }
+  (function loadLive() {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    fetch(RPC + '/abci_query?path="vm/qrender"&data=0x' + hex(SWAY + ":"), ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(timer);
+        var base = j && j.result && j.result.response && j.result.response.ResponseBase;
+        if (!base || base.Error || !base.Data) throw new Error("no data");
+        var list = parseHome(decode(base.Data));
+        if (!list.length) {
+          $("live-status").textContent = "Read from the chain just now: no realm reports to Sway yet.";
+          $("live-list").innerHTML = "";
+          return;
+        }
+        $("live-line").classList.add("on");
+        $("live-line-text").textContent = "Live on Onyx: " + list.length + (list.length === 1 ? " DAO reports" : " DAOs report") + " to Sway";
+        $("live-status").textContent = "Read from the chain just now: " + list.length + (list.length === 1 ? " realm reports" : " realms report") + " to Sway.";
+        $("live-list").innerHTML = list.map(function (x) { return card(x.path, x.verdict, x.pass); }).join("");
+      })
+      .catch(function () { clearTimeout(timer); showFallback(); });
+  })();
+
+  // Steps light up in order when they scroll into view.
+  (function () {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var steps = document.querySelector(".steps");
+    if (reduce || !("IntersectionObserver" in window) || !steps) return;
+    document.body.classList.add("play");
+    var items = steps.querySelectorAll("li");
+    var timers = [];
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) {
+          items.forEach(function (li, i) { timers.push(setTimeout(function () { li.classList.add("lit"); }, 300 + i * 700)); });
+        } else {
+          timers.forEach(clearTimeout); timers = [];
+          items.forEach(function (li) { li.classList.remove("lit"); });
+        }
+      });
+    }, { threshold: 0.7 });
+    io.observe(steps);
+  })();
+
+  reset();
+})();
+</script>
+</body>
+</html>

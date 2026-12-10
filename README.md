@@ -14,6 +14,7 @@ Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1
 |---|---|
 | Open DAO (guard off): the takeover succeeds | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/opendao |
 | Guarded DAO (guard on): the takeover is refused | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/guardeddao |
+| Playground DAO: open to everyone, try the takeover yourself | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground |
 | First demo DAO (no treasury) | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/demodao |
 | Sway checker | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway |
 | Live check of the demo DAO | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway:check/gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/demodao |
@@ -48,14 +49,36 @@ Two identical demo DAOs each start with five members (bob 30, ann 20, cy 20, di 
 
 Sway's "what if" shows the danger before step 2: it says Bob could then pass proposals alone.
 
+## Try it yourself on chain
+
+The Playground DAO is open to everyone. Any account can act for the five demo members, join with its own votes, turn the guard off and on, and reset it. You need a Gno key with a little test GNOT from https://faucet.gno.land.
+
+1. `Hand("ann", "bob")`: Ann hands her 20 votes to Bob. Bob now holds 50 of 100.
+2. `Hand("di", "bob")`: Di tries to hand her 15 votes to Bob. The guard refuses it on chain.
+3. `Guard(false)`, then `Hand("di", "bob")` again: now it goes through, and Sway shows Red.
+4. `ProposeFor("bob", "bob", 1000)`, `VoteFor(1, "bob")`, `Execute(1)`: Bob empties the treasury alone.
+5. `Join(30)` with your own account, then hand demo votes to your address and watch the guard stop you.
+6. `Reset()` puts everything back to the start.
+
+Each step is one call. For example, step 1:
+
+```bash
+gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground \
+  -func Hand -args ann -args bob \
+  -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \
+  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 YOUR_KEY
+```
+
+Watch each change on the Playground DAO page and its Sway check page.
+
 ## For judges
 
 The Gnome Tavern criteria, and where to check each one in Sway:
 
 | Criterion | What the hackathon asks for | Where to check it |
 |---|---|---|
-| Technical quality (40%) | Correct, clear code that works as described in the deployment | Seven Gno packages and realms live on Onyx (links above). 31 tests across all of them (`gno test ./...`). The exact voting model is stated below, and every number on a Sway page shows the path behind it. Read the code in the Source tab of any live page. |
-| User appeal (20%) | Something people would want to use or share, with a clear and polished experience | A guard that stops one member from quietly taking over a DAO, one plain verdict (Red, Amber, Green or Grey), the Pass and Block Numbers, a free "what if" before handing over votes, and a share-ready check link for any reporting DAO. |
+| Technical quality (40%) | Correct, clear code that works as described in the deployment | Eight Gno packages and realms live on Onyx (links above). 32 tests across all of them (`gno test ./...`). The exact voting model is stated below, and every number on a Sway page shows the path behind it. Read the code in the Source tab of any live page. |
+| User appeal (20%) | Something people would want to use or share, with a clear and polished experience | A guard that stops one member from quietly taking over a DAO, one plain verdict (Red, Amber, Green or Grey), the Pass and Block Numbers, a free "what if" before handing over votes, a share-ready check link for any reporting DAO, and an open Playground DAO where anyone can try the takeover on chain. |
 | Creativity (20%) | An original idea, or a fresh take on what can be built on Gno.land | Code auditors read the code. Sway reads live voting power, which changes without the code changing. Gno's own caller identity proves which realm reports, and the opt-in ledger turns that into a reusable standard. |
 | Docs and demo (20%) | A clear README and a demo that clearly shows what the product does | This README, the demo video (link below), and `scripts/story.sh`, which replays the takeover story on a local chain for both the open and the guarded DAO. |
 
@@ -63,7 +86,7 @@ Submission checklist:
 
 - Live deployment on the Gno.land testnet: yes, Onyx (`onyx-1`), links above.
 - Public code repository: this repository.
-- Genuine Gno component: three packages (`p/.../sway/power`, `p/.../sway/ledger`, `p/.../sway/demokit`) and four realms (`r/.../sway`, `r/.../sway/demodao`, `r/.../sway/opendao`, `r/.../sway/guardeddao`).
+- Genuine Gno component: three packages (`p/.../sway/power`, `p/.../sway/ledger`, `p/.../sway/demokit`) and five realms (`r/.../sway`, `r/.../sway/demodao`, `r/.../sway/opendao`, `r/.../sway/guardeddao`, `r/.../sway/playground`).
 - README: this file.
 - Demo video: [link to be added].
 - Short description: Sway stops quiet takeovers in Gno DAOs. It shows how many members it takes to pass or block a proposal, following every hand-over of votes, and its guard refuses any hand-over that would let one member decide alone.
@@ -164,6 +187,8 @@ r/sway        the Sway checker realm (with tests)
 r/opendao     demo DAO with the guard off: the takeover succeeds (with a test)
 r/guardeddao  demo DAO with the guard on: the takeover is refused (with a test)
 r/demodao     the first demo DAO, without a treasury (with a test)
+r/playground  open demo DAO: anyone can try the takeover and reset it (with a test)
+web/          the Sway web page (one HTML file)
 scripts/     setup, local demo and testnet deploy scripts
 gnowork.toml workspace file so local packages find each other
 ```
@@ -179,7 +204,7 @@ Requirements: the Gno tools (`gno`, `gnokey`, `gnodev`). On Windows, use WSL wit
 gno test ./...
 
 # a local chain with the Gno web pages on http://localhost:8888
-gnodev ./p/power ./p/ledger ./p/demokit ./r/sway ./r/demodao ./r/opendao ./r/guardeddao
+gnodev ./p/power ./p/ledger ./p/demokit ./r/sway ./r/demodao ./r/opendao ./r/guardeddao ./r/playground
 
 # in a second terminal, play the takeover story (use opendao or guardeddao)
 bash scripts/story.sh opendao setup     # GREEN, 1000 points in the treasury
@@ -205,8 +230,10 @@ bash scripts/deploy.sh demodao
 bash scripts/deploy.sh demokit
 bash scripts/deploy.sh opendao
 bash scripts/deploy.sh guardeddao
+bash scripts/deploy.sh playground
 bash scripts/deploy.sh status                 # confirm every package is on chain
 bash scripts/deploy.sh story opendao setup    # then propose, vote, ann, di, execute
+bash scripts/deploy.sh play Reset             # first report from the playground
 ```
 
 Edit `ADDR` and `KEY` at the top of `scripts/deploy.sh` first.
