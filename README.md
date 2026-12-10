@@ -12,6 +12,7 @@ Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1
 
 | What | Link |
 |---|---|
+| Sway web page (try the takeover in your browser) | https://sway-guard.vercel.app |
 | Open DAO (guard off): the takeover succeeds | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/opendao |
 | Guarded DAO (guard on): the takeover is refused | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/guardeddao |
 | Playground DAO: open to everyone, try the takeover yourself | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground |
@@ -247,7 +248,9 @@ Edit `ADDR` and `KEY` at the top of `scripts/deploy.sh` first.
 | Deploy `r/.../sway` | 1757479 | `Fu5P+/GJEwW5MQHzDaXzhetXB7RipWqx7+asfJRYb9I=` |
 | Deploy `r/.../sway/demodao` | 1757499 | `X04ROBN/4OTjofirojMoJ34UAdDk4tDpU7n0gEbCymE=` |
 | `Setup` on demodao (first live report) | 1757607 | `XJw9KTRxS9vkRtWmZqubWHQi/CYSxpZCxnlXawXOIZ8=` |
-| Deploy `p/.../sway/demokit`, `r/.../sway/opendao`, `r/.../sway/guardeddao` | to be added | |
+| Deploy `p/.../sway/demokit`, `r/.../sway/opendao` | confirmed on chain by file query | |
+| Deploy `r/.../sway/guardeddao` | 1758185 | `xX8AHux5PUK+yGsf4TdiXJINivAEnft1XpSCdSL8Q3g=` |
+| Deploy `r/.../sway/playground` | 1761437 | `ayraT/9VZcYZsVuAyRaSvF6IVcewK2Q6l3mIlctECYc=` |
 
 ## Limits
 
