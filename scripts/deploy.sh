@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Deploys Sway to the Gno Onyx testnet under your own address, one step at a time.
-# Run inside Ubuntu (Windows Terminal on Windows): it asks for your key password.
+# Deploys Sway to the Gno Onyx testnet under your own address.
+# Run inside Ubuntu (Windows Terminal on Windows).
 #
-#   deploy.sh prepare          copy this repository, switch package paths to your address, run all tests
-#   deploy.sh power | ledger | sway | demodao | demokit | opendao | guardeddao | playground
-#                              deploy one package (order: power, ledger, sway, demokit, then the DAOs)
-#   deploy.sh status           show which packages are on chain
-#   deploy.sh balance          show your balance
+#   deploy.sh prepare        copy this repository, switch package paths to your address, run all tests
+#   deploy.sh upgrade        deploy everything that is not on chain yet, in order, then set up the
+#                            three DAOs. Asks for your key password ONCE. Safe to run again.
+#   deploy.sh status         show which packages are on chain
+#   deploy.sh balance        show your balance
+#   deploy.sh <name>         deploy one package: power ledger view daokit checker open guarded playground
 #   deploy.sh story <dao> <step>
-#       dao:  demodao | opendao | guardeddao
+#       dao:  open | guarded
 #       step: setup | propose | vote | ann | di | undo | execute
 #   deploy.sh play <Function> [args...]
-#                              call any function of the open playground DAO, for example:
-#                              deploy.sh play Reset      deploy.sh play Hand ann bob
+#                            call any function of the open Playground DAO, for example:
+#                            deploy.sh play Reset      deploy.sh play Hand ann bob
 set -e
 ADDR=g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg
 KEY=sway-onyx
@@ -23,57 +24,75 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$HOME/sway-deploy"
 GNO="$HOME/.gno/bin/gno"
 GNOKEY="$HOME/.gno/bin/gnokey"
+ORDER="power ledger view daokit checker open guarded playground"
+PW=""
 
 pkgpath() {
   case "$1" in
-    power|ledger|demokit) echo "gno.land/p/$ADDR/sway/$1" ;;
-    sway)                 echo "gno.land/r/$ADDR/sway" ;;
-    demodao|opendao|guardeddao|playground) echo "gno.land/r/$ADDR/sway/$1" ;;
+    power|ledger|view|daokit)  echo "gno.land/p/$ADDR/sway/$1" ;;
+    checker)                   echo "gno.land/r/$ADDR/sway/checker" ;;
+    open|guarded|playground)   echo "gno.land/r/$ADDR/sway/dao/$1" ;;
+    *) echo "unknown package: $1" >&2; exit 1 ;;
   esac
 }
 pkgdir() {
   case "$1" in
-    power|ledger|demokit) echo "p/$1" ;;
-    *) echo "r/$1" ;;
+    power|ledger|view|daokit) echo "p/$1" ;;
+    checker)                  echo "r/checker" ;;
+    *)                        echo "r/dao/$1" ;;
   esac
 }
 
+# gnokey reads the password from stdin when PW is set (upgrade), otherwise it asks.
+key() {
+  if [ -n "$PW" ]; then
+    printf '%s\n' "$PW" | "$GNOKEY" "$@" -insecure-password-stdin "$KEY"
+  else
+    "$GNOKEY" "$@" "$KEY"
+  fi
+}
+
+live() { "$GNOKEY" query vm/qfile -data "$1" -remote "$RPC" >/dev/null 2>&1; }
+
 check() {
-  echo "--- Checking whether $1 is on chain"
   local out
   if out="$("$GNOKEY" query vm/qfile -data "$1" -remote "$RPC" 2>&1)"; then
     echo "--- YES: $1 is live."
   else
     echo "--- NO: $1 is not on chain. The reply was:"
     echo "$out" | tail -n 5
+    return 1
   fi
 }
 
 addpkg() {
   local path; path="$(pkgpath "$1")"
+  if [ ! -d "$OUT/$(pkgdir "$1")" ]; then
+    echo "STOP: run 'bash scripts/deploy.sh prepare' first."; exit 1
+  fi
   echo "--- Deploying $path"
-  if "$GNOKEY" maketx addpkg -pkgpath "$path" -pkgdir "$OUT/$(pkgdir "$1")" \
+  if key maketx addpkg -pkgpath "$path" -pkgdir "$OUT/$(pkgdir "$1")" \
     -gas-fee 2000000ugnot -gas-wanted 90000000 -broadcast \
-    -chainid "$CHAIN" -remote "$RPC" "$KEY"; then
+    -chainid "$CHAIN" -remote "$RPC"; then
     echo "--- Live: $WEB/${path#gno.land/}"
   else
-    echo "--- The reply did not come back cleanly (often a slow connection)."
+    echo "--- The reply did not come back cleanly (often a slow connection). Checking the chain..."
     sleep 8
     check "$path"
   fi
 }
 
 call() {
-  local dao="$1" fn="$2"; shift 2
-  local path; path="$(pkgpath "$dao")"
-  echo "--- $dao: $fn $*"
-  args=()
+  local name="$1" fn="$2"; shift 2
+  local path; path="$(pkgpath "$name")"
+  echo "--- $name: $fn $*"
+  local args=()
   for a in "$@"; do args+=(-args "$a"); done
-  "$GNOKEY" maketx call -pkgpath "$path" -func "$fn" "${args[@]}" \
+  key maketx call -pkgpath "$path" -func "$fn" "${args[@]}" \
     -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \
-    -chainid "$CHAIN" -remote "$RPC" "$KEY"
+    -chainid "$CHAIN" -remote "$RPC"
   echo "--- DAO page:   $WEB/${path#gno.land/}"
-  echo "--- Sway check: $WEB/r/$ADDR/sway:check/$path"
+  echo "--- Sway check: $WEB/r/$ADDR/sway/checker:check/$path"
 }
 
 story() {
@@ -90,18 +109,40 @@ story() {
   esac
 }
 
+upgrade() {
+  if [ ! -d "$OUT/r/checker" ]; then
+    echo "STOP: run 'bash scripts/deploy.sh prepare' first."; exit 1
+  fi
+  read -rsp "Key password for $KEY (typed once, not shown): " PW; echo
+  for p in $ORDER; do
+    if live "$(pkgpath "$p")"; then
+      echo "--- Already live, skipped: $(pkgpath "$p")"
+    else
+      addpkg "$p"
+    fi
+  done
+  echo "--- Waiting 15 seconds so every RPC node has the new packages"
+  sleep 15
+  echo "--- Setting up the three DAOs (a DAO that is already set up is skipped)"
+  call open Setup || echo "--- open: already set up, skipped"
+  call guarded Setup || echo "--- guarded: already set up, skipped"
+  call playground Reset
+  PW=""
+  echo
+  echo "DONE. Sway checker: $WEB/r/$ADDR/sway/checker"
+}
+
 case "$1" in
   prepare)
     rm -rf "$OUT"
     cp -r "$SRC" "$OUT"
     cd "$OUT"
     find . -type f \( -name '*.gno' -o -name 'gnomod.toml' \) -print0 | xargs -0 sed -i \
-      -e "s#r/sway/sway#r/$ADDR/sway#g" \
       -e "s#gno.land/r/sway/#gno.land/r/$ADDR/sway/#g" \
       -e "s#/r/sway/#/r/$ADDR/sway/#g" \
       -e "s#gno.land/p/sway/#gno.land/p/$ADDR/sway/#g"
     echo "--- Paths now used:"
-    grep -h '^module' p/*/gnomod.toml r/*/gnomod.toml
+    grep -h '^module' p/*/gnomod.toml r/*/gnomod.toml r/dao/*/gnomod.toml
     if grep -rn --include='*.gno' -e 'gno.land/r/sway/' -e 'gno.land/p/sway/' -e '"/r/sway/' . ; then
       echo "STOP: some old paths were not replaced"; exit 1
     fi
@@ -109,11 +150,12 @@ case "$1" in
     "$GNO" test ./...
     echo "PREPARED."
     ;;
-  power|ledger|sway|demodao|demokit|opendao|guardeddao|playground) addpkg "$1" ;;
+  upgrade) upgrade ;;
+  power|ledger|view|daokit|checker|open|guarded|playground) addpkg "$1" ;;
   status)
-    for p in power ledger sway demodao demokit opendao guardeddao playground; do check "$(pkgpath $p)"; done ;;
+    for p in $ORDER; do check "$(pkgpath $p)" || true; done ;;
   balance) "$GNOKEY" query "bank/balances/$ADDR" -remote "$RPC" ;;
   story) story "$2" "$3" ;;
   play)  shift; call playground "$@" ;;
-  *) echo "Use: prepare | power | ledger | sway | demodao | demokit | opendao | guardeddao | playground | status | balance | story <dao> <step> | play <Function> [args]"; exit 1 ;;
+  *) echo "Use: prepare | upgrade | status | balance | <package> | story <dao> <step> | play <Function> [args]"; exit 1 ;;
 esac

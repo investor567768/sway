@@ -1,4 +1,4 @@
-package demokit
+package daokit
 
 import (
 	"strings"
@@ -33,7 +33,7 @@ func TestTakeoverWithoutGuard(t *testing.T) {
 		t.Fatalf("treasury=%d paid=%d", d.Treasury, d.Paid["bob"])
 	}
 	page := d.Render("/check", "/history")
-	if !strings.Contains(page, "Status: **executed**") || !strings.Contains(page, "bob: 1000 points") {
+	if !strings.Contains(page, "**Paid out**") || !strings.Contains(page, "bob: 1,000 points") {
 		t.Fatalf("page:\n%s", page)
 	}
 }
@@ -54,7 +54,7 @@ func TestGuardStopsTakeover(t *testing.T) {
 	if d.Treasury != 1000 {
 		t.Fatalf("treasury must be untouched, got %d", d.Treasury)
 	}
-	if !strings.Contains(d.Render("/c", "/h"), "Sway guard: on.") {
+	if !strings.Contains(d.Render("/c", "/h"), "Sway guard: on") {
 		t.Fatalf("guard line missing")
 	}
 }

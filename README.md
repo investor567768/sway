@@ -10,23 +10,25 @@ Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1
 
 **No wallet needed to look.** Open https://sway-guard.vercel.app or the Sway checker below in any browser.
 
-Sway is an independent community project. It is not affiliated with or endorsed by Gno.land.
+Sway is an independent community project. It is not affiliated with or endorsed by Gno.land. It was built with AI assistance (Claude), disclosed here.
 
 ## Live on Onyx
 
 | What | Link |
 |---|---|
 | Sway web page (try the takeover in your browser) | https://sway-guard.vercel.app |
-| Open DAO (guard off): the takeover succeeds | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/opendao |
-| Guarded DAO (guard on): the takeover is refused | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/guardeddao |
-| Playground DAO: open to everyone, try the takeover yourself | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground |
-| First demo DAO (no treasury) | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/demodao |
-| Sway checker | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway |
-| Live check of the demo DAO | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway:check/gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/demodao |
-| Power history | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway:history/gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/demodao |
+| Sway checker: every reporting DAO | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker |
+| Open DAO (guard off): the takeover succeeds | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/open |
+| Guarded DAO (guard on): the takeover is refused | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/guarded |
+| Playground DAO: open to everyone, with a form for every step | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground |
+| Sway check of the Guarded DAO | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker:check/gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/guarded |
+| Power history of the Open DAO | https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker:history/gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/open |
 | Vote maths package | https://onyx.testnets.gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/power |
-| Ledger standard package | https://onyx.testnets.gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/ledger |
-| Demo DAO kit package | https://onyx.testnets.gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/demokit |
+| Ledger standard package (with the guard) | https://onyx.testnets.gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/ledger |
+| Page drawing package (vote bar, verdict boxes) | https://onyx.testnets.gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/view |
+| Demo DAO kit package | https://onyx.testnets.gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/daokit |
+
+The Sway pages use Gno-flavoured markdown: the vote bar is a picture drawn by the realm itself, verdicts are coloured boxes, and the Playground has forms that build each transaction for you.
 
 ## What Sway proves, and what it trusts
 
@@ -56,7 +58,7 @@ Sway's "what if" shows the danger before step 2: it says Bob could then pass pro
 
 ## Try it yourself on chain
 
-The Playground DAO is open to everyone. Any account can act for the five demo members, join with its own votes, turn the guard off and on, and reset it. You need a Gno key with a little test GNOT from https://faucet.gno.land.
+The Playground DAO is open to everyone. Any account can act for the five demo members, join with its own votes, turn the guard off and on, and reset it. Its page has a form for every step below, so you can try it without typing commands. You need a Gno key with a little test GNOT from https://faucet.gno.land.
 
 1. `Hand("ann", "bob")`: Ann hands her 20 votes to Bob. Bob now holds 50 of 100.
 2. `Hand("di", "bob")`: Di tries to hand her 15 votes to Bob. The guard refuses it on chain.
@@ -68,7 +70,7 @@ The Playground DAO is open to everyone. Any account can act for the five demo me
 Each step is one call. For example, step 1:
 
 ```bash
-gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground \
+gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground \
   -func Hand -args ann -args bob \
   -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 YOUR_KEY
@@ -76,13 +78,31 @@ gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/
 
 Watch each change on the Playground DAO page and its Sway check page.
 
+## A one-line check for any other realm
+
+Any realm on Gno.land can ask Sway before it acts. It is a plain import and a read, with no oracle and no indexer:
+
+```go
+import "gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker"
+
+func Pay(cur realm, to address, amount int64) {
+	if checker.Verdict("gno.land/r/<your-dao>") == "red" {
+		panic("payouts paused: one member can pass proposals alone")
+	}
+	// ... pay out
+}
+```
+
+`Verdict` returns `red`, `amber`, `green` or `grey`. The demo DAOs' own tests call it the same way.
+
 ## Use Sway from an AI agent (gnomcp)
 
 Sway is ready for AI agents that use gnomcp, the Gno.land MCP server (https://mcp.gno.dev). The skill in `skills/sway-check/SKILL.md` tells an agent to ask Sway before it hands over votes or votes on a treasury payout in any Gno DAO. It only reads the chain:
 
-- Verdict and numbers: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway", path="json/<DAO path>")`
-- Verdict only: `gno_eval(path="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway", expr="Verdict(\"<DAO path>\")")`
-- Before a hand-over: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway", path="whatif/<from>/<to>/<DAO path>")`
+- All reporting DAOs: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker", path="json")`
+- Verdict and numbers: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker", path="json/<DAO path>")`
+- Verdict only: `gno_eval(path="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker", expr="Verdict(\"<DAO path>\")")`
+- Before a hand-over: `gno_render(realm="gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker", path="whatif/<from>/<to>/<DAO path>")`
 
 If a hand-over would turn the DAO Red, the agent says so and waits for the user before signing. A Grey verdict is never treated as safe.
 
@@ -92,16 +112,16 @@ The Gnome Tavern criteria, and where to check each one in Sway:
 
 | Criterion | What the hackathon asks for | Where to check it |
 |---|---|---|
-| Technical quality (40%) | Correct, clear code that works as described in the deployment | Eight Gno packages and realms live on Onyx (links above). 32 tests across all of them (`gno test ./...`). The exact voting model is stated below, and every number on a Sway page shows the path behind it. Read the code in the Source tab of any live page. |
-| User appeal (20%) | Something people would want to use or share, with a clear and polished experience | A guard that stops one member from quietly taking over a DAO, one plain verdict (Red, Amber, Green or Grey), the Pass and Block Numbers, a free "what if" before handing over votes, a share-ready check link for any reporting DAO, and an open Playground DAO where anyone can try the takeover on chain. |
+| Technical quality (40%) | Correct, clear code that works as described in the deployment | Eight Gno packages and realms live on Onyx (links above). 35 tests across all of them (`gno test ./...`). The exact voting model is stated below, and every number on a Sway page shows the path behind it. Read the code in the Source tab of any live page. |
+| User appeal (20%) | Something people would want to use or share, with a clear and polished experience | A guard that stops one member from quietly taking over a DAO, one plain verdict (Red, Amber, Green or Grey), the Pass and Block Numbers, a free "what if" before handing over votes, a share-ready check page with a vote bar for any reporting DAO, and an open Playground DAO with a form for every step, so anyone can try the takeover on chain without typing commands. |
 | Creativity (20%) | An original idea, or a fresh take on what can be built on Gno.land | Code auditors read the code. Sway reads live voting power, which changes without the code changing. Gno's own caller identity proves which realm reports, and the opt-in ledger turns that into a reusable standard. |
-| Docs and demo (20%) | A clear README and a demo that clearly shows what the product does | This README, the demo video (link below), and `scripts/story.sh`, which replays the takeover story on a local chain for both the open and the guarded DAO. |
+| Docs and demo (20%) | A clear README and a demo that clearly shows what the product does | This README, the demo video (link below), and `scripts/preview.sh`, which replays the takeover on a local chain for both the open and the guarded DAO. |
 
 Submission checklist:
 
 - Live deployment on the Gno.land testnet: yes, Onyx (`onyx-1`), links above.
 - Public code repository: this repository.
-- Genuine Gno component: three packages (`p/.../sway/power`, `p/.../sway/ledger`, `p/.../sway/demokit`) and five realms (`r/.../sway`, `r/.../sway/demodao`, `r/.../sway/opendao`, `r/.../sway/guardeddao`, `r/.../sway/playground`).
+- Genuine Gno component: four packages (`p/.../sway/power`, `p/.../sway/ledger`, `p/.../sway/view`, `p/.../sway/daokit`) and four realms (`r/.../sway/checker`, `r/.../sway/dao/open`, `r/.../sway/dao/guarded`, `r/.../sway/dao/playground`).
 - README: this file.
 - Demo video: [link to be added].
 - Short description: Sway stops quiet takeovers in Gno DAOs. It shows how many members it takes to pass or block a proposal, following every hand-over of votes, and its guard refuses any hand-over that would let one member decide alone.
@@ -140,9 +160,10 @@ Sway describes voting power under the stated rule. It does not claim that anyone
 ## How it works
 
 ```
-DAO realm ──uses──> p/.../sway/ledger  (members, votes, hand-overs, guard, what-if)
-    │                     └─uses──> p/.../sway/power  (the maths and plain-word reports)
-    └──Report(cross)──> r/.../sway     (checker: verdicts, history, pages)
+DAO realm ──uses──> p/.../sway/ledger   (members, votes, hand-overs, guard, what-if)
+    │                     └─uses──> p/.../sway/power   (the maths and plain-word reports)
+    └──Report(cross)──> r/.../sway/checker  (verdicts, history, pages)
+                               └─uses──> p/.../sway/view   (vote bar picture, verdict boxes)
 ```
 
 1. A DAO keeps its voting power in the **Sway ledger**, a reusable package. Every change in power goes through it.
@@ -158,9 +179,9 @@ DAO realm ──uses──> p/.../sway/ledger  (members, votes, hand-overs, guar
 | No hand-over may let one member decide alone (guard on) | `ledger.Delegate` works out the result first and refuses a change that turns Green or Amber into Red |
 | No vote change may do it either (guard on) | `ledger.SetWeight` runs the same check |
 | Hand-overs only between members, with no loops | `ledger.Delegate` refuses a hand-over to or from a non-member, and any change that would make the verdict Grey (a loop, or a chain longer than 32 steps) |
-| A member who handed votes away cannot vote | `demokit.Vote` refuses it: the votes are cast by whoever holds them now |
-| A proposal pays out only if it passes right now | `demokit.Execute` counts yes votes with the current hand-overs |
-| Names cannot inject text into pages | member names allow only letters, digits, `_` and `-`, 1 to 64 characters (`ledger.ValidID`) |
+| A member who handed votes away cannot vote | `daokit.Vote` refuses it: the votes are cast by whoever holds them now |
+| A proposal pays out only if it passes right now | `daokit.Execute` counts yes votes with the current hand-overs |
+| Names cannot inject text into pages | member names allow only letters, digits, `_` and `-`, 1 to 64 characters (`ledger.ValidID`); DAO display names keep only letters, digits, spaces, `-`, `_` and `.` (`checker.cleanName`) |
 | Storage stays bounded | at most 200 members per ledger, 100 history lines per DAO, hand-over chains of at most 32 steps |
 
 ### The voting model, stated exactly
@@ -188,7 +209,7 @@ Example with members holding 40, 35 and 25 votes under "more than half": Pass Nu
 import (
 	"gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/ledger"
 	"gno.land/p/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/power"
-	"gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway"
+	"gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker"
 )
 
 // More than half of all votes passes; groups of 2 or fewer count as "small"; guard on.
@@ -199,26 +220,26 @@ func Delegate(cur realm, to string) {
 	if err := book.Delegate(from, to); err != nil {
 		panic(err.Error())
 	}
-	sway.Report(cross(cur), book.Holders(), book.Delegations(), book.Threshold, book.SmallGroup, from+" handed votes to "+to)
+	checker.Report(cross(cur), "My DAO", book.Holders(), book.Delegations(), book.Threshold, book.SmallGroup, from+" handed votes to "+to)
 }
 ```
 
-Other realms can ask `sway.Verdict("<realm path>")` for `red`, `amber`, `green` or `grey`.
+Other realms can ask `checker.Verdict("<realm path>")` for `red`, `amber`, `green` or `grey`.
 
 ## Repository layout
 
 ```
-p/power       vote maths, plain-word report, JSON (with tests)
-p/ledger      the Sway ledger standard, including the guard (with tests)
-p/demokit     a small demo DAO: members, a treasury of demo points, proposals (with tests)
-r/sway        the Sway checker realm (with tests)
-r/opendao     demo DAO with the guard off: the takeover succeeds (with a test)
-r/guardeddao  demo DAO with the guard on: the takeover is refused (with a test)
-r/demodao     the first demo DAO, without a treasury (with a test)
-r/playground  open demo DAO: anyone can try the takeover and reset it (with a test)
-web/          the Sway web page (one HTML file)
-skills/      the sway-check skill for gnomcp AI agents
-scripts/     setup, local demo and testnet deploy scripts
+p/power         vote maths, plain-word report, JSON (with tests)
+p/ledger        the Sway ledger standard, including the guard (with tests)
+p/view          draws the vote bar and verdict boxes for gnoweb pages (with tests)
+p/daokit        a small demo DAO: members, a treasury of demo points, proposals (with tests)
+r/checker       the Sway checker realm (with tests)
+r/dao/open      demo DAO with the guard off: the takeover succeeds (with a test)
+r/dao/guarded   demo DAO with the guard on: the takeover is refused (with a test)
+r/dao/playground  open demo DAO with forms: anyone can try the takeover and reset it (with a test)
+web/            the Sway web page (one HTML file)
+skills/         the sway-check skill for gnomcp AI agents
+scripts/        setup, local preview and testnet deploy scripts
 gnowork.toml workspace file so local packages find each other
 ```
 
@@ -232,51 +253,49 @@ Requirements: the Gno tools (`gno`, `gnokey`, `gnodev`). On Windows, use WSL wit
 # all tests
 gno test ./...
 
-# a local chain with the Gno web pages on http://localhost:8888
-gnodev ./p/power ./p/ledger ./p/demokit ./r/sway ./r/demodao ./r/opendao ./r/guardeddao ./r/playground
+# terminal 1: a local chain with the Gno web pages on http://localhost:8888
+bash scripts/preview.sh chain
 
-# in a second terminal, play the takeover story (use opendao or guardeddao)
-bash scripts/story.sh opendao setup     # GREEN, 1000 points in the treasury
-bash scripts/story.sh opendao propose   # bob proposes to send all 1000 points to himself
-bash scripts/story.sh opendao vote      # bob votes yes (30 of 100 votes: not enough)
-bash scripts/story.sh opendao ann       # AMBER: ann hands her votes to bob
-bash scripts/story.sh opendao di        # RED: bob holds 65 votes (refused in guardeddao)
-bash scripts/story.sh opendao execute   # the treasury goes to bob (fails in guardeddao)
+# terminal 2: play the takeover on the local chain
+bash scripts/preview.sh story
 ```
 
-Then open `http://localhost:8888/r/sway/opendao` and `http://localhost:8888/r/sway/guardeddao`.
+Then open `http://localhost:8888/r/sway/checker` and `http://localhost:8888/r/sway/dao/playground`.
 
-`scripts/story.sh` uses gnodev's public test account, which exists only on local development chains and holds no value.
+`scripts/preview.sh` uses gnodev's public test account, which exists only on local development chains and holds no value.
 
 ## Deploy to Onyx
 
 ```bash
 bash scripts/deploy.sh prepare   # copy, switch paths to your address, run all tests
-bash scripts/deploy.sh power
-bash scripts/deploy.sh ledger
-bash scripts/deploy.sh sway
-bash scripts/deploy.sh demodao
-bash scripts/deploy.sh demokit
-bash scripts/deploy.sh opendao
-bash scripts/deploy.sh guardeddao
-bash scripts/deploy.sh playground
-bash scripts/deploy.sh status                 # confirm every package is on chain
-bash scripts/deploy.sh story opendao setup    # then propose, vote, ann, di, execute
-bash scripts/deploy.sh play Reset             # first report from the playground
+bash scripts/deploy.sh upgrade   # deploy everything not yet on chain, in order, and set up the DAOs (password asked once)
+bash scripts/deploy.sh status    # confirm every package is on chain
+bash scripts/deploy.sh story open propose   # then vote, ann, di, execute (and the same for guarded)
+bash scripts/deploy.sh play Hand ann bob    # any Playground function
 ```
 
 Edit `ADDR` and `KEY` at the top of `scripts/deploy.sh` first.
 
 ## Evidence on Onyx (`onyx-1`)
 
+Version 2 (the current pages):
+
+| Step | Height | Transaction hash |
+|---|---|---|
+| Deploy `p/.../sway/view`, `p/.../sway/daokit`, `r/.../sway/checker`, `r/.../sway/dao/open`, `r/.../sway/dao/guarded`, `r/.../sway/dao/playground` | confirmed on chain with `scripts/deploy.sh status` (all eight packages live) | |
+| `Setup` on the Open DAO (first report to the checker) | just before 1782556 | `e23Ny+0z59jU1sW1Wi9hMXu5eh3NZtwygT32o+fiGNE=` |
+| `Setup` on the Guarded DAO | 1782556 | `V1R4KAU4+KvxpXezpvNZOg1ZyLOsFb0lTRyaIwramUI=` |
+| `Reset` on the Playground DAO | 1782557 | `uqLzBxuTzF1HWifWgUtEizD9iX4rlO9zsg5WRiL3hzU=` |
+
+Version 1 (first deploy, 10 Dec 2026, still live; its code is in this repository's history at commit `9aeb970`). `p/.../sway/power` and `p/.../sway/ledger` are shared by both versions.
+
 | Step | Height | Transaction hash |
 |---|---|---|
 | Deploy `p/.../sway/power` | 1757325 | `Que/xFC3aU/TutJ42w1jRagYLz9EKIexIfHqBEUx4E0=` |
 | Deploy `p/.../sway/ledger` | confirmed on chain by file query | |
-| Deploy `r/.../sway` | 1757479 | `Fu5P+/GJEwW5MQHzDaXzhetXB7RipWqx7+asfJRYb9I=` |
+| Deploy `r/.../sway` (version 1 checker) | 1757479 | `Fu5P+/GJEwW5MQHzDaXzhetXB7RipWqx7+asfJRYb9I=` |
 | Deploy `r/.../sway/demodao` | 1757499 | `X04ROBN/4OTjofirojMoJ34UAdDk4tDpU7n0gEbCymE=` |
 | `Setup` on demodao (first live report) | 1757607 | `XJw9KTRxS9vkRtWmZqubWHQi/CYSxpZCxnlXawXOIZ8=` |
-| Deploy `p/.../sway/demokit`, `r/.../sway/opendao` | confirmed on chain by file query | |
 | Deploy `r/.../sway/guardeddao` | 1758185 | `xX8AHux5PUK+yGsf4TdiXJINivAEnft1XpSCdSL8Q3g=` |
 | Deploy `r/.../sway/playground` | 1761437 | `ayraT/9VZcYZsVuAyRaSvF6IVcewK2Q6l3mIlctECYc=` |
 

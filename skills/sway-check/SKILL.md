@@ -23,15 +23,17 @@ reads the chain. It never signs anything.
 
 - Chain: Onyx testnet (`onyx-1`). Pick the gnomcp profile for onyx with
   `gno_profile_list`, and pass it as `profile` in every call below.
-- Sway realm: `gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway`
+- Sway checker realm: `gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker`
 - Web page for people: https://sway-guard.vercel.app
 
-Below, `SWAY` means the Sway realm path, and `DAO` means the full realm path
+Below, `SWAY` means the Sway checker realm path, and `DAO` means the full realm path
 of the DAO being checked (for example
-`gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/playground`).
+`gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground`).
 
 ## Steps
 
+0. **Find the DAO.** `gno_render(realm=SWAY, path="json", profile=onyx)` lists every
+   DAO that reports to Sway, with its name, path and verdict.
 1. **Get the verdict.** Call
    `gno_render(realm=SWAY, path="json/" + DAO, profile=onyx)`.
    It returns one JSON object: `verdict`, `pass`, `block`, `topShareBP`
@@ -46,7 +48,7 @@ of the DAO being checked (for example
    one member pass proposals alone. Nothing is changed by this check.
 3. **Tell the user in plain words**: the verdict, who could pass a proposal
    (the pass group) and, for a hand-over, what changes. Link the human page:
-   `https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway:check/` + DAO.
+   `https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker:check/` + DAO.
 4. **Decide with the user, not for them.**
    - If the verdict after a hand-over is **red**, say so clearly and do not
      sign the hand-over unless the user confirms they still want it.
@@ -62,5 +64,5 @@ of the DAO being checked (for example
 - This skill only reads. Any write (a hand-over, a vote) is the user's
   decision and goes through gnomcp's normal approval.
 - To try a takeover safely, use the open Playground DAO
-  (`.../sway/playground`): anyone can play there and `Reset()` it. See the
+  (`.../sway/dao/playground`): anyone can play there and `Reset()` it, and its page has a form for each step. See the
   Sway README, "Try it yourself on chain".

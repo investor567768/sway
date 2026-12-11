@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/r/sway/sway"
+	"gno.land/r/sway/checker"
 )
 
 const judge address = "g1ecely4gjy0yl6s9kt409ll330q9hk2lj9ls3ec"
@@ -17,8 +17,8 @@ func TestAnyoneCanPlay(cur realm, t *testing.T) {
 	if dao.Book.Delegate("di", "bob") == nil {
 		t.Fatalf("guard must refuse di -> bob")
 	}
-	if sway.Verdict(selfPath) != "amber" {
-		t.Fatalf("sway verdict should be amber, got %s", sway.Verdict(selfPath))
+	if checker.Verdict(selfPath) != "amber" {
+		t.Fatalf("sway verdict should be amber, got %s", checker.Verdict(selfPath))
 	}
 
 	// Guard off: the takeover goes through and the treasury is drained.
@@ -30,8 +30,8 @@ func TestAnyoneCanPlay(cur realm, t *testing.T) {
 	if dao.Treasury != 0 {
 		t.Fatalf("treasury should be 0, got %d", dao.Treasury)
 	}
-	if sway.Verdict(selfPath) != "red" {
-		t.Fatalf("sway verdict should be red, got %s", sway.Verdict(selfPath))
+	if checker.Verdict(selfPath) != "red" {
+		t.Fatalf("sway verdict should be red, got %s", checker.Verdict(selfPath))
 	}
 
 	// Reset, then the judge joins and tries a takeover with their own account.
@@ -42,7 +42,7 @@ func TestAnyoneCanPlay(cur realm, t *testing.T) {
 		t.Fatalf("guard must refuse bob -> judge")
 	}
 	page := Render("")
-	for _, want := range []string{"Sway guard: on.", "Treasury: **1000 demo points**", "## Try it yourself", "-func Hand"} {
+	for _, want := range []string{"Sway guard: on", "**1,000** points in the treasury", "## Try it yourself", "<gno-form exec=\"Hand\">", "$help&func=Reset"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("expected %q in:\n%s", want, page)
 		}

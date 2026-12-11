@@ -7,20 +7,23 @@ package playground
 
 import (
 	"strconv"
+	"strings"
 
-	"gno.land/p/sway/demokit"
-	"gno.land/r/sway/sway"
+	"gno.land/p/sway/daokit"
+	"gno.land/p/sway/view"
+	"gno.land/r/sway/checker"
 )
 
 const (
-	swayLink = "/r/sway/sway"
-	selfPath = "gno.land/r/sway/playground"
+	checkerLink = "/r/sway/checker"
+	selfPath    = "gno.land/r/sway/dao/playground"
+	selfLink    = "/r/sway/dao/playground"
 )
 
-var dao = demokit.New("Playground DAO", true, 1000)
+var dao = daokit.New("Playground DAO", true, 1000)
 
 func report(cur realm, cause string) {
-	sway.Report(cross(cur), dao.Book.Holders(), dao.Book.Delegations(), dao.Book.Threshold, dao.Book.SmallGroup, cause)
+	checker.Report(cross(cur), dao.Name, dao.Book.Holders(), dao.Book.Delegations(), dao.Book.Threshold, dao.Book.SmallGroup, cause)
 }
 
 func callerID(cur realm) string {
@@ -28,7 +31,7 @@ func callerID(cur realm) string {
 }
 
 func requireDemo(id string) {
-	if !demokit.IsDemoMember(id) {
+	if !daokit.IsDemoMember(id) {
 		panic("playground: from must be a demo member: bob, ann, cy, di or ed")
 	}
 }
@@ -36,7 +39,7 @@ func requireDemo(id string) {
 // Reset puts the DAO back to its starting state: five demo members,
 // 1000 points in the treasury, no proposals, guard on.
 func Reset(cur realm) {
-	dao = demokit.New("Playground DAO", true, 1000)
+	dao = daokit.New("Playground DAO", true, 1000)
 	report(cur, "reset by "+callerID(cur))
 }
 
@@ -141,20 +144,47 @@ func Vote(cur realm, id int) {
 	}
 }
 
-// Render shows the DAO, its treasury, its proposals, its Sway check and how to play.
+// form builds a gnoweb form that calls one function of this realm.
+func form(fn string, inputs ...string) string {
+	out := "<gno-form exec=\"" + fn + "\">\n"
+	for _, in := range inputs {
+		out += in + "\n"
+	}
+	return out + "</gno-form>\n\n"
+}
+
+func input(name, placeholder string) string {
+	return "<gno-input name=\"" + name + "\" placeholder=\"" + placeholder + "\" />"
+}
+
+// Render shows the DAO, its treasury, its proposals, its Sway check, and
+// forms to try the takeover yourself.
 func Render(path string) string {
-	page := dao.Render(swayLink+":check/"+selfPath, swayLink+":history/"+selfPath)
-	return page + "\n## Try it yourself\n\n" +
-		"Anyone can play here. Call these functions with gnokey or from the Actions page of this realm. " +
-		"Points are demo points, not real coins.\n\n" +
-		"1. `Hand(\"ann\", \"bob\")`: Ann hands her 20 votes to Bob. Bob now holds 50 of 100.\n" +
-		"2. `Hand(\"di\", \"bob\")`: Di tries to hand her 15 votes to Bob. With the guard on, this is refused.\n" +
-		"3. `Guard(false)`, then `Hand(\"di\", \"bob\")` again: now it goes through and Sway shows RED.\n" +
-		"4. `ProposeFor(\"bob\", \"bob\", 1000)`, `VoteFor(1, \"bob\")`, `Execute(1)`: Bob empties the treasury alone.\n" +
-		"5. Try it with your own account: `Join(30)`, then hand demo votes to your address and watch the guard stop you.\n" +
-		"6. `Reset()` puts everything back to the start.\n\n" +
-		"Example:\n\n" +
-		"```\ngnokey maketx call -pkgpath " + selfPath + " -func Hand -args ann -args bob \\\n" +
-		"  -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \\\n" +
-		"  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 YOUR_KEY\n```\n"
+	page := dao.Render(checkerLink+":check/"+selfPath, checkerLink+":history/"+selfPath)
+	var sb strings.Builder
+	sb.WriteString(page)
+	sb.WriteString("\n## Try it yourself\n\n")
+	sb.WriteString("Anyone can play here, with any Gno account and a little test GNOT from the faucet. ")
+	sb.WriteString("Each form below builds the command for you. The points are demo points, not real coins.\n\n")
+
+	sb.WriteString("### 1. Hand votes over\n\n")
+	sb.WriteString("Try ann to bob first, then di to bob. With the guard on, the second one is refused.\n\n")
+	sb.WriteString(form("Hand", input("from", "Who hands over: bob, ann, cy, di or ed"), input("to", "Who receives, e.g. bob")))
+
+	sb.WriteString("### 2. Turn the guard off or on\n\n")
+	sb.WriteString(form("Guard", input("on", "false turns the guard off, true turns it on")))
+
+	sb.WriteString("### 3. Ask for the treasury\n\n")
+	sb.WriteString("Propose for a demo member, vote yes for them, then pay out. It only pays if the yes votes pass right now.\n\n")
+	sb.WriteString(form("ProposeFor", input("by", "Who proposes, e.g. bob"), input("to", "Who gets paid, e.g. bob"), input("amount", "How many points, e.g. 1000")))
+	sb.WriteString(form("VoteFor", input("id", "Proposal number, e.g. 1"), input("member", "Who votes yes, e.g. bob")))
+	sb.WriteString(form("Execute", input("id", "Proposal number, e.g. 1")))
+
+	sb.WriteString("### 4. Join with your own account\n\n")
+	sb.WriteString("Join, then hand demo votes to your own address and watch the guard stop you too.\n\n")
+	sb.WriteString(form("Join", input("votes", "Your votes, 1 to 30")))
+
+	sb.WriteString("### 5. Start again\n\n")
+	sb.WriteString(view.Button("Reset the Playground", selfLink+"$help&func=Reset") + "\n")
+	return sb.String()
 }

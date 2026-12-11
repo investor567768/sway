@@ -1,10 +1,10 @@
-// Package demokit is a small DAO used to demonstrate Sway: five demo members,
+// Package daokit is a small DAO used to demonstrate Sway: five demo members,
 // a treasury of demo points (not real coins) and simple spending proposals.
 //
 // It shows the real consequence of concentrated voting power: once one member
 // holds enough votes, a proposal to send the whole treasury to that member
 // passes. With the Sway guard on, the hand-over that would allow it is refused.
-package demokit
+package daokit
 
 import (
 	"errors"
@@ -13,6 +13,7 @@ import (
 
 	"gno.land/p/sway/ledger"
 	"gno.land/p/sway/power"
+	"gno.land/p/sway/view"
 )
 
 // Proposal asks to send treasury points to someone.
@@ -157,25 +158,83 @@ func (d *DAO) Execute(id int) error {
 	return nil
 }
 
-// Render shows the DAO page. swayCheck is a link to this DAO's Sway check page.
-func (d *DAO) Render(swayCheck, swayHistory string) string {
-	var sb strings.Builder
-	sb.WriteString("# " + d.Name + "\n\n")
-	sb.WriteString("A demo DAO that keeps its votes in the Sway ledger. ")
-	sb.WriteString("A proposal passes with " + power.RuleText(d.Book.Threshold) + ".\n\n")
-	if d.Book.Guard {
-		sb.WriteString("**Sway guard: on.** Any hand-over that would let one member pass proposals alone is refused.\n\n")
-	} else {
-		sb.WriteString("**Sway guard: off.** Sway reports power, but does not block anything.\n\n")
+// thousands formats 1000 as "1,000".
+func thousands(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	neg := strings.HasPrefix(s, "-")
+	if neg {
+		s = s[1:]
 	}
-	sb.WriteString("Treasury: **" + strconv.FormatInt(d.Treasury, 10) + " demo points** (not real coins).\n\n")
+	var out []string
+	for len(s) > 3 {
+		out = append([]string{s[len(s)-3:]}, out...)
+		s = s[:len(s)-3]
+	}
+	out = append([]string{s}, out...)
+	r := strings.Join(out, ",")
+	if neg {
+		r = "-" + r
+	}
+	return r
+}
 
-	sb.WriteString("## Members and their own votes\n\n")
+// order lists the members in their steady order, so colours stay put.
+func (d *DAO) order() []string {
+	ids := []string{}
+	for _, h := range d.Book.Holders() {
+		ids = append(ids, h.ID)
+	}
+	return ids
+}
+
+// Render shows the DAO page. checkLink and historyLink point to this DAO's
+// Sway pages.
+func (d *DAO) Render(checkLink, historyLink string) string {
+	var sb strings.Builder
+	r := d.Book.Analyze()
+	open := 0
+	for _, p := range d.Proposals {
+		if p.Status == "open" {
+			open++
+		}
+	}
+	paid := int64(0)
+	for _, amt := range d.Paid {
+		paid += amt
+	}
+
+	sb.WriteString("# " + d.Name + "\n\n")
+	sb.WriteString("A demo DAO that keeps its votes in the Sway ledger. A proposal passes with " +
+		power.RuleText(d.Book.Threshold) + ". The points are demo points, not real coins.\n\n")
+	if d.Book.Guard {
+		sb.WriteString("> [!TIP] Sway guard: on\n> Any hand-over that would let one member pass proposals alone is refused.\n\n")
+	} else {
+		sb.WriteString("> [!WARNING] Sway guard: off\n> Sway reports the power, but nothing is blocked.\n\n")
+	}
+	sb.WriteString("<gno-columns>\n")
+	sb.WriteString("**" + thousands(d.Treasury) + "** points in the treasury\n")
+	sb.WriteString("<gno-columns-sep>\n")
+	sb.WriteString("**" + strconv.Itoa(open) + "** open proposals\n")
+	sb.WriteString("<gno-columns-sep>\n")
+	sb.WriteString("**" + thousands(paid) + "** points paid out\n")
+	sb.WriteString("</gno-columns>\n\n")
+
+	sb.WriteString("## Voting power\n\n")
+	sb.WriteString(view.Verdict(r) + "\n")
+	if r.Verdict != power.Grey {
+		sb.WriteString(view.Bar(r, d.Book.Threshold, d.order()) + "\n")
+		sb.WriteString(strconv.Itoa(r.PassNumber) + " to pass a proposal, " + strconv.Itoa(r.BlockNumber) +
+			" to block one. Largest share " + power.Percent(r.TopShareBP) + ".\n\n")
+	}
+	sb.WriteString(view.Button("Full Sway check", checkLink) + "\n")
+	sb.WriteString(view.Button("History", historyLink) + "\n\n")
+
+	sb.WriteString("## Members\n\n")
 	dl := d.Book.Delegations()
 	for _, h := range d.Book.Holders() {
-		line := "- " + h.ID + ": " + strconv.FormatInt(h.Weight, 10)
+		line := "- **" + h.ID + "**: " + strconv.FormatInt(h.Weight, 10) + " own votes"
 		if to, ok := dl[h.ID]; ok {
-			line += " (handed to " + to + ")"
+			line += ", handed to " + to
 		}
 		sb.WriteString(line + "\n")
 	}
@@ -187,22 +246,28 @@ func (d *DAO) Render(swayCheck, swayHistory string) string {
 	for i := len(d.Proposals) - 1; i >= 0; i-- {
 		p := d.Proposals[i]
 		yes, total := d.YesWeight(p.ID)
-		sb.WriteString("- #" + strconv.Itoa(p.ID) + ": send " + strconv.FormatInt(p.Amount, 10) + " points to " + p.To +
-			" (by " + p.By + "). Yes: " + strconv.FormatInt(yes, 10) + " of " + strconv.FormatInt(total, 10) +
-			" votes. Status: **" + p.Status + "**\n")
+		status := "Open"
+		if p.Status == "executed" {
+			status = "Paid out"
+		}
+		sb.WriteString("- **#" + strconv.Itoa(p.ID) + "** Send " + thousands(p.Amount) + " points to " + p.To +
+			" (proposed by " + p.By + "). Yes: " + strconv.FormatInt(yes, 10) + " of " + strconv.FormatInt(total, 10) +
+			" votes. **" + status + "**\n")
 	}
 
 	if len(d.Paid) > 0 {
 		sb.WriteString("\n## Paid out\n\n")
 		for _, h := range d.Book.Holders() {
 			if amt, ok := d.Paid[h.ID]; ok {
-				sb.WriteString("- " + h.ID + ": " + strconv.FormatInt(amt, 10) + " points\n")
+				sb.WriteString("- " + h.ID + ": " + thousands(amt) + " points\n")
+			}
+		}
+		// Recipients that are not members are listed after members.
+		for to, amt := range d.Paid {
+			if !d.Book.IsMember(to) {
+				sb.WriteString("- " + to + ": " + thousands(amt) + " points\n")
 			}
 		}
 	}
-
-	sb.WriteString("\n## Sway check\n\n")
-	sb.WriteString(power.Markdown(d.Book.Analyze(), d.Book.Threshold))
-	sb.WriteString("\n[Full Sway report](" + swayCheck + ") · [History](" + swayHistory + ")\n")
 	return sb.String()
 }

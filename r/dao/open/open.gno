@@ -1,28 +1,28 @@
-// Package guardeddao is a Sway demo DAO with a treasury of demo points.
-// Sway guard: true. Every change in voting power is reported to the Sway
+// Package open is a Sway demo DAO with a treasury of demo points.
+// Sway guard: false. Every change in voting power is reported to the Sway
 // checker realm. The operator (the account that calls Setup first) acts for
 // the five demo members, so the whole story can be shown with one wallet.
-package guardeddao
+package open
 
 import (
 	"strconv"
 
-	"gno.land/p/sway/demokit"
-	"gno.land/r/sway/sway"
+	"gno.land/p/sway/daokit"
+	"gno.land/r/sway/checker"
 )
 
 const (
-	swayLink = "/r/sway/sway"
-	selfPath = "gno.land/r/sway/guardeddao"
+	checkerLink = "/r/sway/checker"
+	selfPath    = "gno.land/r/sway/dao/open"
 )
 
 var (
-	dao      = demokit.New("Guarded DAO", true, 1000)
+	dao      = daokit.New("Open DAO", false, 1000)
 	operator address
 )
 
 func report(cur realm, cause string) {
-	sway.Report(cross(cur), dao.Book.Holders(), dao.Book.Delegations(), dao.Book.Threshold, dao.Book.SmallGroup, cause)
+	checker.Report(cross(cur), dao.Name, dao.Book.Holders(), dao.Book.Delegations(), dao.Book.Threshold, dao.Book.SmallGroup, cause)
 }
 
 func callerID(cur realm) string {
@@ -31,20 +31,20 @@ func callerID(cur realm) string {
 
 func requireOperator(cur realm) {
 	if operator == "" || cur.Previous().Address() != operator {
-		panic("guardeddao: only the operator can do this")
+		panic("open: only the operator can do this")
 	}
 }
 
 func requireDemo(id string) {
-	if !demokit.IsDemoMember(id) {
-		panic("guardeddao: the operator can only act for demo members")
+	if !daokit.IsDemoMember(id) {
+		panic("open: the operator can only act for demo members")
 	}
 }
 
 // Setup makes the caller the operator and sends the first report. It works once.
 func Setup(cur realm) {
 	if operator != "" {
-		panic("guardeddao: already set up")
+		panic("open: already set up")
 	}
 	operator = cur.Previous().Address()
 	report(cur, "setup: 5 demo members, 1000 points in the treasury")
@@ -99,10 +99,10 @@ func Execute(cur realm, id int) {
 func Join(cur realm, votes int64) {
 	id := callerID(cur)
 	if votes < 1 || votes > 30 {
-		panic("guardeddao: votes must be between 1 and 30")
+		panic("open: votes must be between 1 and 30")
 	}
 	if dao.Book.IsMember(id) {
-		panic("guardeddao: already a member")
+		panic("open: already a member")
 	}
 	if err := dao.Book.SetWeight(id, votes); err != nil {
 		panic(err.Error())
@@ -123,7 +123,7 @@ func Delegate(cur realm, to string) {
 func Undelegate(cur realm) {
 	id := callerID(cur)
 	if !dao.Book.IsMember(id) {
-		panic("guardeddao: not a member")
+		panic("open: not a member")
 	}
 	dao.Book.Undelegate(id)
 	report(cur, id+" took votes back")
@@ -147,5 +147,5 @@ func Vote(cur realm, id int) {
 
 // Render shows the DAO, its treasury, its proposals and its Sway check.
 func Render(path string) string {
-	return dao.Render(swayLink+":check/"+selfPath, swayLink+":history/"+selfPath)
+	return dao.Render(checkerLink+":check/"+selfPath, checkerLink+":history/"+selfPath)
 }
