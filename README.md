@@ -127,7 +127,7 @@ Submission checklist:
 - Public code repository: this repository.
 - Genuine Gno component: four packages (`p/.../sway/power`, `p/.../sway/ledger`, `p/.../sway/view`, `p/.../sway/daokit`) and four realms (`r/.../sway/checker`, `r/.../sway/dao/open`, `r/.../sway/dao/guarded`, `r/.../sway/dao/playground`).
 - README: this file.
-- Demo video: [link to be added].
+- Demo video: https://youtu.be/k0L_QWY_Kog
 - Short description: Sway stops quiet takeovers in Gno DAOs. It shows how many members it takes to pass or block a proposal, following every hand-over of votes, and its guard refuses any hand-over that would let one member decide alone.
 
 ## The problem
