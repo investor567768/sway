@@ -1,626 +1,703 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sway: stops quiet takeovers in Gno DAOs</title>
-<meta name="description" content="Sway shows how many members it takes to pass a proposal in a Gno DAO, and refuses any hand-over of votes that would let one member decide alone.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 width=%2222%22 height=%2222%22 aria-hidden=%22true%22%3E%3Cg transform=%22rotate(-14 12 12)%22%3E%3Crect x=%222%22 y=%229%22 width=%2210%22 height=%226%22 rx=%221.5%22 fill=%22%237d89ff%22/%3E%3Crect x=%2212.6%22 y=%229%22 width=%225%22 height=%226%22 rx=%221.2%22 fill=%22%234fb3c8%22/%3E%3Crect x=%2218.2%22 y=%229%22 width=%223.8%22 height=%226%22 rx=%221.2%22 fill=%22%23a58be8%22/%3E%3C/g%3E%3Crect x=%2211.4%22 y=%224%22 width=%221.2%22 height=%2216%22 rx=%22.6%22 fill=%22%23e6e8f0%22/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,600;125,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onchain Assistant</title>
 <style>
-:root {
-  --bg: #15192b;
-  --surface: #1c2238;
-  --line: #2a3150;
-  --text: #e6e8f0;
-  --muted: #9aa3b8;
-  --brand: #7d89ff;
-  --green: #39a876;
-  --amber: #e0a52b;
-  --red: #e0574b;
-  --grey: #8a93a6;
-  --m-bob: #7d89ff;
-  --m-ann: #4fb3c8;
-  --m-cy: #a58be8;
-  --m-di: #d28bb3;
-  --m-ed: #8fa3bf;
-  --radius-s: 6px;
-  --radius-l: 14px;
-  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
-  --body: "Public Sans", "Segoe UI", Arial, sans-serif;
-}
-[data-theme="light"] {
-  --bg: #f2f3f7;
-  --surface: #ffffff;
-  --line: #d9dce6;
-  --text: #171b2c;
-  --muted: #5a6276;
-  --brand: #4a56e2;
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 400 15px/1.6 var(--body);
-}
-a { color: var(--brand); }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-
-/* top bar */
-.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
-.mark { display: inline-flex; align-items: center; gap: 9px; font: 600 20px/1 var(--display); font-stretch: 125%; letter-spacing: -0.01em; color: var(--text); text-decoration: none; }
-.top nav { display: flex; gap: 20px; align-items: center; font-size: 14px; }
-.top nav a { color: var(--muted); text-decoration: none; }
-.top nav a:hover { color: var(--text); }
-.theme { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: var(--radius-s); padding: 5px 10px; font: 500 13px var(--body); cursor: pointer; }
-
-/* hero */
-.hero { padding: 40px 0 28px; }
-.hero h1 {
-  font: 600 clamp(30px, 4.6vw, 50px)/1.08 var(--display);
-  font-stretch: 112%;
-  letter-spacing: -0.02em;
-  margin: 0 0 16px;
-  max-width: 21ch;
-  text-wrap: balance;
-}
-.hero p.lead { color: var(--muted); max-width: 60ch; margin: 0 0 6px; font-size: 16px; }
-.hero p.sub { color: var(--muted); font-size: 14px; margin: 0; }
-
-/* simulator */
-.sim { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 22px; }
-.sim-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: baseline; justify-content: space-between; }
-.sim-head h2 { font: 600 18px/1.3 var(--display); font-stretch: 112%; margin: 0; }
-.guard { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; user-select: none; }
-.guard input { width: 18px; height: 18px; accent-color: var(--brand); }
-
-.bar-wrap { position: relative; margin: 26px 0 40px; }
-.bar { display: flex; height: 54px; border-radius: var(--radius-s); overflow: hidden; background: var(--line); }
-.seg { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; color: #10131f; font-size: 13px; line-height: 1.2; white-space: nowrap; overflow: hidden; transition: flex-basis .5s ease; border-right: 2px solid var(--surface); }
-.seg:last-child { border-right: 0; }
-.seg b { font-weight: 600; }
-.half { position: absolute; top: -10px; bottom: -10px; left: 50%; width: 2px; background: var(--text); }
-.half span { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap; }
-.scale { margin-top: 14px; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 4px; }
-.btn { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 9px 14px; font: 500 14px var(--body); cursor: pointer; }
-.btn:hover:not(:disabled) { border-color: var(--brand); }
-.btn:disabled { opacity: .45; cursor: default; }
-.btn.quiet { color: var(--muted); }
-
-.readout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; margin-top: 18px; }
-.panel { border-top: 1px solid var(--line); padding-top: 14px; }
-.verdict { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.pill { font: 600 13px/1 var(--display); font-stretch: 112%; padding: 7px 11px; border-radius: 999px; color: #10131f; }
-.pill.green { background: var(--green); } .pill.amber { background: var(--amber); } .pill.red { background: var(--red); } .pill.grey { background: var(--grey); }
-.verdict-line { font-size: 14px; }
-.nums { display: flex; gap: 22px; margin: 10px 0; font-size: 14px; color: var(--muted); }
-.nums strong { display: block; font: 500 19px/1.2 var(--display); color: var(--text); }
-.path { font-size: 14px; color: var(--muted); margin: 0; }
-.treasury { font-size: 14px; }
-.treasury .amt { font: 500 19px/1.2 var(--display); display: block; margin: 2px 0 6px; }
-.status { font-size: 14px; margin: 0; }
-.msg { margin: 14px 0 0; padding: 10px 12px; border-radius: var(--radius-s); font-size: 14px; border: 1px solid var(--line); min-height: 44px; }
-.msg.bad { border-color: var(--red); }
-.msg.good { border-color: var(--green); }
-
-/* sections */
-section.block { padding: 48px 0 8px; }
-section.block h2 { font: 600 24px/1.2 var(--display); font-stretch: 112%; letter-spacing: -0.01em; margin: 0 0 14px; }
-section.block p { max-width: 68ch; color: var(--muted); margin: 0 0 12px; }
-
-.live { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
-.dao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-.dao h3 { margin: 0; font: 600 16px/1.3 var(--display); font-stretch: 112%; }
-.dao p { margin: 0; font-size: 14px; color: var(--muted); }
-.dao .links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 14px; margin-top: auto; padding-top: 6px; }
-.dao .state { font-size: 13px; color: var(--muted); min-height: 20px; display: flex; align-items: center; gap: 8px; }
-.dao .state .pill { font-size: 12px; padding: 5px 9px; }
-.dao .path { font-size: 12px; color: var(--muted); word-break: break-all; }
-.live-status { font-size: 13px; }
-.note { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
-
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 10px; }
-.two h3 { font: 600 16px var(--display); font-stretch: 112%; margin: 0 0 8px; }
-.two ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
-.two li { margin-bottom: 6px; }
-
-.cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 14px; }
-.case { font-size: 14px; color: var(--muted); }
-.case b { display: block; font: 500 19px/1.2 var(--display); color: var(--text); margin-bottom: 4px; }
-
-footer { margin: 56px 0 0; padding: 22px 0 32px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
-
-@media (max-width: 760px) {
-  .top nav a.hide-s { display: none; }
-  .readout, .two, .live, .cases { grid-template-columns: 1fr; }
-  .seg { padding: 0 6px; font-size: 12px; }
-  .bar { height: 50px; }
-  .actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .btn { padding: 9px 10px; font-size: 13px; }
-  .nums { gap: 12px; display: grid; grid-template-columns: repeat(3, 1fr); font-size: 12px; line-height: 1.35; }
-  .nums strong { font-size: 15px; white-space: nowrap; }
-  .treasury .amt { font-size: 17px; }
-}
-@media (prefers-reduced-motion: reduce) { .seg { transition: none; } }
-
-.live-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 10px; }
-.live-line:hover { color: var(--text); border-color: var(--brand); }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--grey); }
-.live-line.on .dot { background: var(--green); box-shadow: 0 0 0 0 rgba(57,168,118,.6); animation: ping 2.4s ease-out infinite; }
-@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(57,168,118,.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(57,168,118,0); } }
-.pill { transition: background-color .4s ease; }
-.msg { transition: border-color .3s ease, background-color .6s ease; }
-.msg.bad.flash { animation: shake .36s ease; background: rgba(224,87,75,.12); }
-@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
-.dao p:not(.path) { min-height: 3.2em; }
-.dao .state { margin-top: 2px; }
-@media (max-width: 760px) { .dao p:not(.path) { min-height: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .live-line.on .dot { animation: none; }
-  .msg.bad.flash { animation: none; }
-  .pill, .msg { transition: none; }
-}
-.try { margin: 16px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; max-width: 76ch; }
-.try li { margin-bottom: 8px; }
-code { font: 13px/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--text); }
-.try code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
-pre { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 14px 16px; overflow-x: auto; margin: 10px 0 0; max-width: 100%; }
-pre code { font-size: 12.5px; }
-
-/* How Sway stops it: a three-step flow with a line that fills from step to step */
-.flow { --dur: .7s; list-style: none; padding: 0; margin: 26px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; position: relative; }
-.flow::before, .flow::after { content: ""; position: absolute; top: 15px; left: 16px; right: calc(33.33% - 16px); height: 2px; background: var(--line); }
-.flow::after { background: var(--brand); transform: scaleX(var(--fill, 1)); transform-origin: left; transition: transform 2s ease; }
-.fstep { position: relative; }
-.node { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bg); border: 2px solid var(--brand); color: var(--brand); font: 600 14px var(--display); transition: background .4s ease, color .4s ease, border-color .4s ease, box-shadow .4s ease; }
-.fstep.lit .node { background: var(--brand); color: #fff; box-shadow: 0 0 0 6px rgba(125,137,255,.15); }
-.fbody { margin-top: 16px; }
-.fbody h3 { font: 500 17px/1.3 var(--display); font-stretch: 112%; margin: 0 0 6px; color: var(--text); }
-.fbody p { font-size: 14px; color: var(--muted); margin: 0; max-width: 34ch; }
-.viz { margin-top: 14px; height: 52px; display: flex; flex-direction: column; justify-content: center; }
-.viz-ask { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0; }
-.who { font-size: 12px; padding: 5px 10px; border-radius: 999px; color: #10131f; font-weight: 500; }
-.who.di { background: var(--m-di); } .who.bob { background: var(--m-bob); }
-.wire { position: relative; flex: 0 0 90px; height: 2px; background: var(--line); margin: 0 6px; }
-.packet { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--m-di); color: var(--text); transition: left 1s ease; }
-.fstep.lit .packet { left: calc(100% - 16px); }
-.mini { position: relative; height: 10px; border-radius: 999px; background: var(--line); overflow: visible; }
-.mini-bob { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; border-radius: 999px; background: var(--m-bob); transition: width 1s ease, background .4s ease; }
-.fstep.lit .mini-bob { width: 65%; background: var(--red); }
-.mini-half { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
-.mini-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
-.mini-label b { font-weight: 600; color: var(--text); }
-.viz-out { gap: 6px; align-items: flex-start; }
-.out { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); opacity: .4; transition: opacity .4s ease, border-color .4s ease, color .4s ease; }
-.fstep.lit .out { opacity: 1; }
-.fstep.lit .out.refuse { border-color: var(--red); color: var(--text); animation: nudge .4s ease .2s; }
-.fstep.lit .out.save { transition-delay: .5s; }
-@keyframes nudge { 0%,100% { transform: translateX(0); } 30% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
-.play .flow { --fill: 0; }
-.play .flow.run { --fill: 1; }
-.play .fstep { opacity: .45; transition: opacity .5s ease; }
-.play .fstep.lit { opacity: 1; }
-@media (max-width: 760px) {
-  .flow { grid-template-columns: 1fr; gap: 26px; }
-  .flow::before, .flow::after { top: 16px; bottom: var(--tail, 60px); left: 15px; right: auto; width: 2px; height: auto; }
-  .flow::after { transform: scaleY(var(--fill, 1)); transform-origin: top; }
-  .fstep { display: grid; grid-template-columns: 32px 1fr; gap: 16px; }
-  .fbody { margin-top: 4px; }
-  .fbody p { max-width: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .flow::after, .node, .packet, .mini-bob, .out { transition: none; }
-  .fstep.lit .out.refuse { animation: none; }
-}
+  :root{--bg:#f5f7f6;--card:#fff;--ink:#17211e;--mute:#62706b;--line:#dfe6e3;--accent:#2f7d6b;--accentsoft:#e5f1ed;--onaccent:#fff;--ok:#1a7f4b;--warn:#a85f00;--unk:#62706b;--bad:#b3261e;--note:#3a6fb0}
+  @media (prefers-color-scheme:dark){:root{--bg:#101614;--card:#18211e;--ink:#eaf1ee;--line:#27332f;--accent:#4aa58f;--accentsoft:#1c2e29;--onaccent:#07120f;--ok:#4cc38a;--warn:#e0a040;--unk:#9baba5;--bad:#f2b8b5;--note:#8bb6ea}}
+  @media (prefers-color-scheme:dark){:root{--mute:#9baba5}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+  a{color:var(--accent)}
+  header.top{background:var(--card);border-bottom:1px solid var(--line)}
+  .bar{max-width:820px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:10px}
+  .logo{width:34px;height:34px;border-radius:10px;background:var(--accentsoft);color:var(--accent);display:grid;place-items:center;font-weight:800}
+  .brand{font-weight:700;font-size:18px} .pill{font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:var(--accentsoft);color:var(--mute);padding:3px 8px;border-radius:99px}
+  nav.tabs{max-width:820px;margin:0 auto;padding:0 16px 12px;display:flex;justify-content:center}
+  .seg{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px;flex-wrap:wrap;justify-content:center}
+  .seg button{background:transparent;color:var(--mute);border:0;padding:8px 10px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+  main{max-width:820px;margin:0 auto;padding:24px 16px 64px}
+  .hero{text-align:center;padding:12px 0 8px} .hero .ic{width:64px;height:64px;border-radius:20px;background:var(--accentsoft);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px;font-size:28px;font-weight:800}
+  h1{font-size:clamp(26px,6vw,36px);line-height:1.15;margin:0 0 8px;letter-spacing:-.01em} .hero p{color:var(--mute);margin:0 auto 18px;max-width:560px}
+  .askcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .askcard label.q{display:block;font-weight:600;margin-bottom:8px}
+  textarea,input[type=text],select{width:100%;max-width:100%;min-width:0;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit}
+  textarea{resize:vertical;min-height:64px} textarea:focus,input:focus,select:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+  button{padding:11px 18px;border:0;border-radius:99px;background:var(--accent);color:var(--onaccent);font:inherit;cursor:pointer;font-weight:600}
+  button.small{padding:6px 12px;font-size:14px} button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .grow{flex:1 1 200px;min-width:0;word-break:break-word}
+  .spread{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px}
+  .price{color:var(--mute);font-size:14px;flex:1 1 220px}
+  .deepbox{border:1px dashed var(--line);border-radius:14px;padding:10px 12px;margin-top:12px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+  .chip{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:14px;padding:7px 12px}
+  .understood{margin:14px 2px 0;color:var(--mute);font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:16px}
+  .f{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap} .f:first-of-type{border-top:0}
+  .tag{flex:none;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid currentColor;height:fit-content}
+  .confirmed,.success,.recorded,.paid{color:var(--ok)} .likely,.pending,.decision{color:var(--warn)} .unknown,.free,.offer,.unavailable{color:var(--unk)} .failed{color:var(--bad)} .noted,.reused{color:var(--note)}
+  .mute{color:var(--mute);font-size:14px} h2{font-size:16px;margin:0 0 4px} h3.sec{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 0 6px}
+  .layer{color:var(--mute);font-size:13px;margin:0 0 8px}
+  :root{--up:#1a9e5c;--down:#d6453d} @media (prefers-color-scheme:dark){:root{--up:#3fbf7f;--down:#ef6a62}}
+  .pricebox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px} .pricebox .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap} .pricebox .big{font-size:22px;font-weight:700} .pricebox .up{color:var(--up);font-weight:600} .pricebox .down{color:var(--down);font-weight:600} .bars{margin-top:12px}
+.bars svg.line{width:100%;height:70px;display:block}
+.bars svg.up{color:var(--up)}.bars svg.down{color:var(--down)}.bars svg.flat{color:var(--unk)} .bars .col{flex:1;position:relative;height:100%} .bars i{position:absolute;left:18%;right:18%;border-radius:2px;display:block} .bars i.up{background:var(--up)} .bars i.down{background:var(--down)} .bars i.flat{background:var(--unk)}
+  .tag.rf{color:var(--bad)} .tag.rv{color:#a15c00} .tag.lm{color:var(--ok)}
+  .badge{background:var(--warn);color:var(--card);border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600}
+  .hash{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}
+  .banner{border:2px solid currentColor;border-radius:16px;padding:14px 16px;margin-top:16px;background:var(--card)}
+  .banner .t{font-size:20px;font-weight:700} .banner .s{color:var(--ink);margin-top:2px} .banner .r{margin-top:8px;font-size:15px;color:var(--ink)}
+  .notfound,.unclear{color:var(--unk)}
+  details{margin-top:6px} summary{cursor:pointer;color:var(--mute);font-size:13px}
+  ul.det{margin:6px 0 0 18px;padding:0;font-size:13px;color:var(--mute);font-family:ui-monospace,monospace;word-break:break-all}
+  .verdict{font-weight:600;margin:6px 0 2px}
+  .amt{font-variant-numeric:tabular-nums;font-weight:600}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px} .tile b{display:block;font-size:24px;line-height:1.2} .tile span{color:var(--mute);font-size:13px}
+  .intro{color:var(--mute);margin:0 0 6px}
+  .fine{text-align:center;color:var(--mute);font-size:13px;margin:10px 0 0}
+  .stage{border-top:1px solid var(--line);padding:8px 0} .stage:first-of-type{border-top:0}
+  .stagehead{font-weight:700;margin-bottom:2px}
+  .answer{background:var(--accentsoft);border-radius:14px;padding:10px 12px;margin-top:10px}
+  .unread{font-weight:600}
+  ul.plain{margin:4px 0 4px 18px;padding:0}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <a class="mark" href="#"><svg class="logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g transform="rotate(-14 12 12)"><rect x="2" y="9" width="10" height="6" rx="1.5" fill="#7d89ff"/><rect x="12.6" y="9" width="5" height="6" rx="1.2" fill="#4fb3c8"/><rect x="18.2" y="9" width="3.8" height="6" rx="1.2" fill="#a58be8"/></g><rect x="11.4" y="4" width="1.2" height="16" rx=".6" fill="currentColor"/></svg><span>Sway</span></a>
-    <nav aria-label="Main">
-      <a class="hide-s" href="#how">How it works</a>
-      <a class="hide-s" href="#live">Live on Onyx</a>
-      <a class="hide-s" href="#try">Try it</a>
-      <a href="https://github.com/investor567768/sway">Code</a>
-      <button class="theme" id="theme" type="button" aria-label="Switch light or dark mode">Light</button>
-    </nav>
-  </header>
-
-  <main>
-    <section class="hero">
-      <h1>One member should never be able to empty the treasury alone.</h1>
-      <p class="lead">Sway shows how many members it takes to pass a proposal in a Gno DAO, and refuses any hand-over of votes that would let one member decide alone.</p>
-      <p class="sub">Auditors read the code. Sway reads the power.</p>
-      <a class="live-line" id="live-line" href="#live"><span class="dot" aria-hidden="true"></span><span id="live-line-text">Live on the Onyx testnet</span></a>
-
-      <div class="sim" aria-label="Try the takeover">
-        <div class="sim-head">
-          <h2>Try the takeover</h2>
-          <label class="guard"><input type="checkbox" id="guard" checked> <span id="glabel">Sway guard on</span></label>
-        </div>
-
-        <div class="bar-wrap">
-          <div class="half" aria-hidden="true"><span>more than 50 of 100 votes passes a proposal</span></div>
-          <div class="bar" id="bar" role="img" aria-label="Votes held by each member"></div>
-        </div>
-        
-
-        <div class="actions">
-          <button class="btn" id="a-ann" type="button">Ann hands her votes to Bob</button>
-          <button class="btn" id="a-di" type="button">Di hands her votes to Bob</button>
-          <button class="btn" id="a-exec" type="button">Bob tries to pay himself</button>
-          <button class="btn quiet" id="a-reset" type="button">Start again</button>
-        </div>
-
-        <div class="readout">
-          <div class="panel">
-            <div class="verdict"><span class="pill" id="pill"></span><span class="verdict-line" id="vline"></span></div>
-            <div class="nums">
-              <div><strong id="pass"></strong>to pass a proposal</div>
-              <div><strong id="block"></strong>to block one</div>
-              <div><strong id="top"></strong>largest share</div>
-            </div>
-            <p class="path" id="path"></p>
-          </div>
-          <div class="panel treasury">
-            Treasury
-            <span class="amt" id="treasury"></span>
-            <p class="status" id="prop"></p>
-          </div>
-        </div>
-        <p class="msg" id="msg" role="status" aria-live="polite"></p>
+<header class="top">
+  <div class="bar"><div class="logo">O</div><div class="brand">Onchain Assistant</div><span class="pill">Celo</span></div>
+  <nav class="tabs"><div class="seg" role="tablist">
+    <button id="tab-chat" class="on">Chat</button><button id="tab-perms">Permissions</button><button id="tab-wallets">Watchlist<span id="alertBadge" class="badge" hidden style="margin-left:6px"></span></button><button id="tab-activity">Activity</button><button id="tab-payments">Payments</button>
+  </div></nav>
+</header>
+<main>
+  <section id="chat">
+    <div class="hero" id="hero">
+      <div class="ic">?</div>
+      <h1>What do you want to understand?</h1>
+      <p>Paste a Celo transaction hash or wallet address. Get a plain explanation of what happened.</p>
+    </div>
+    <form id="askf" class="askcard">
+      <label class="q" for="q">Ask about a transaction or wallet</label>
+      <textarea id="q" rows="2" placeholder="e.g. Why did this fail? 0x... (or paste a wallet address)" autocomplete="off" spellcheck="false"></textarea>
+      <div class="deepbox">
+        <label><input type="checkbox" id="deep"> <strong>Deep Investigation</strong> (optional)</label>
+        <div class="mute">Gets additional information from __PROVIDER__, through Buy.</div>
+        <div id="pickerSlot" style="margin-top:8px"></div>
       </div>
-      <p class="note">This box is a copy that runs in your browser. The same takeover runs for real on the Onyx testnet in the <a id="l-open" href="#live">Open DAO</a> and the <a id="l-guard" href="#live">Guarded DAO</a>.</p>
-    </section>
+      <div class="spread"><span class="price">A paid check only starts when you ask for it. ChainLens pays for it.</span><button type="submit">Investigate</button></div>
+    </form>
+    <p class="fine">Read-only. No wallet connection. No keys.</p>
+    <div class="chips" id="chips"></div>
+    <p class="understood" id="understood" hidden></p>
+    <div id="out"></div>
+  </section>
 
-    <section class="block" id="how">
-      <h2>How Sway stops it</h2>
-      <p>The DAO keeps its votes in the Sway ledger, a Gno package. Every hand-over goes through it, and there is no other way to move votes in that DAO.</p>
-      <ol class="flow" id="flow">
-        <li class="fstep">
-          <span class="node" aria-hidden="true">1</span>
-          <div class="fbody">
-            <h3>A member asks to hand over votes</h3>
-            <p>Di asks the DAO to give her 15 votes to Bob.</p>
-            <div class="viz viz-ask" aria-hidden="true">
-              <span class="who di">Di</span><span class="wire"><span class="packet">15</span></span><span class="who bob">Bob</span>
-            </div>
-          </div>
-        </li>
-        <li class="fstep">
-          <span class="node" aria-hidden="true">2</span>
-          <div class="fbody">
-            <h3>Sway counts first</h3>
-            <p>Before anything is saved, it works out the result: Bob would hold 65 of 100 votes, enough to pass proposals alone.</p>
-            <div class="viz viz-count" aria-hidden="true">
-              <div class="mini"><span class="mini-bob"></span><span class="mini-half"></span></div>
-              <div class="mini-label"><span>Bob <b class="mini-num">50</b> of 100</span><span>half</span></div>
-            </div>
-          </div>
-        </li>
-        <li class="fstep">
-          <span class="node" aria-hidden="true">3</span>
-          <div class="fbody">
-            <h3>Refuse or save</h3>
-            <p>With the guard on, the request fails and nothing changes. Otherwise the change is saved, and the new verdict and its cause go into the on-chain history.</p>
-            <div class="viz viz-out" aria-hidden="true">
-              <span class="out refuse">Guard on: refused</span>
-              <span class="out save">Guard off: saved, Sway shows Red</span>
-            </div>
-          </div>
-        </li>
-      </ol>
-    </section>
+  <section id="perms" hidden>
+    <h1 style="font-size:22px;margin:4px 0 6px">Who can spend your tokens?</h1>
+    <p class="intro">Paste a Celo wallet address. ChainLens lists the contracts that were given permission to spend its tokens, in plain words. Read-only: nothing is connected and nothing can be moved or cancelled here.</p>
+    <form id="pf" class="row"><input type="text" id="pa" placeholder="0x... wallet address" autocomplete="off" spellcheck="false" style="flex:1 1 260px;width:auto"><button>Check</button></form>
+    <p class="price" style="margin:8px 0">The check is free. A Deep Investigation (Chainstack, through Buy) only starts when you ask for it. ChainLens pays for it.</p>
+    <div id="pout2"></div>
+  </section>
 
-    <section class="block" id="live">
-      <h2>Live on the Onyx testnet</h2>
-      <p>Every realm below reports to the Sway checker on chain. This list is read from the chain when the page opens, so a new DAO that uses the Sway ledger shows up here by itself. The demo DAOs use demo members, and their points are not real coins.</p>
-      <p class="live-status" id="live-status" role="status">Reading the chain…</p>
-      <div class="live" id="live-list"></div>
-    </section>
+  <section id="wallets" hidden>
+    <div id="priceBox"></div>
+    <div id="alertsBox"></div>
+    <p class="intro">Watch public Celo wallets. For each one: what it holds, what it did recently, and what stands out. Your list is kept in this browser only.</p>
+    <form id="wf" class="row"><input type="text" id="wa" placeholder="0x... wallet address" autocomplete="off" spellcheck="false" style="flex:1 1 260px;width:auto"><input type="text" id="wl" placeholder="Label (optional)" style="flex:0 1 160px;width:auto"><button>Add</button></form>
+    <div id="wout"></div>
+  </section>
 
-    <section class="block" id="try">
-      <h2>Try it yourself on chain</h2>
-      <p>The Playground DAO is open to everyone. Any account can act for the demo members, join with its own votes, turn the guard off and on, and reset it. You need a Gno key with a little test GNOT from the faucet.</p>
-      <ol class="try">
-        <li><code>Hand ann bob</code>: Ann hands her 20 votes to Bob. Bob now holds 50 of 100.</li>
-        <li><code>Hand di bob</code>: Di tries to hand her 15 votes to Bob. The guard refuses it on chain.</li>
-        <li><code>Guard false</code> then <code>Hand di bob</code> again. Now it goes through, and Sway shows Red.</li>
-        <li><code>ProposeFor bob bob 1000</code>, <code>VoteFor 1 bob</code>, <code>Execute 1</code>: Bob empties the treasury alone.</li>
-        <li><code>Join 30</code>: join with your own account, then hand demo votes to your address and watch the guard stop you.</li>
-        <li><code>Reset</code>: everything goes back to the start.</li>
-      </ol>
-      <p class="note" style="margin-top:14px">Each step is one call. For example, step 1:</p>
-      <pre><code>gnokey maketx call -pkgpath gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground \
-  -func Hand -args ann -args bob \
-  -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \
-  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 YOUR_KEY</code></pre>
-      <p class="note"><a href="https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground">Open the Playground DAO</a>: its page has a form for every step, so you can try it without typing commands. You need a little <a href="https://faucet.gno.land">test GNOT</a>.</p>
-    </section>
+  <section id="activity" hidden>
+    <p class="intro">Every decision ChainLens makes, including when it chooses not to pay. ChainLens never pays by itself. A paid check starts only when a person asks for one.</p>
+    <div id="aout"></div>
+  </section>
 
-    <section class="block">
-      <h2>What Sway proves, and what it trusts</h2>
-      <div class="two">
-        <div>
-          <h3>Proven on chain</h3>
-          <ul>
-            <li>Which realm sent each report. Gno names the caller, so a realm can only report about itself.</li>
-            <li>The numbers: who can pass, who can block, and the path behind it.</li>
-            <li>A dated history of every change in the verdict.</li>
-            <li>The guard's refusal, made by the ledger itself.</li>
-          </ul>
-        </div>
-        <div>
-          <h3>Taken on trust</h3>
-          <ul>
-            <li>That the DAO routes its votes through the Sway ledger. Anyone can check this in the DAO's source on chain.</li>
-            <li>A DAO that does not use the ledger shows Grey. Sway does not guess.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="block">
-      <h2>This happens with real money</h2>
-      <div class="cases">
-        <div class="case"><b>$24 million</b>Compound, 2024. One holder gathered votes over about three months and narrowly passed a payout to his own group's vault. It was later withdrawn.</div>
-        <div class="case"><b>$470,000</b>Build Finance DAO, 2022. One member collected enough votes to take the token contract, minting keys and treasury.</div>
-        <div class="case"><b>2 delegates</b>A study of 54 DAOs found a median of two delegates was enough to pass 50% of delegated votes.</div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <span>Sway. Auditors read the code. Sway reads the power.</span>
-    <span>Built on Gno.land for the Gnome Tavern hackathon. Demo points are not real coins.</span>
-  </footer>
-</div>
-
+  <section id="payments" hidden>
+    <p class="intro">Proof of every paid call: what was bought, from whom, and the payment on Celo. ChainLens pays for these through Buy. Users pay nothing.</p>
+    <div id="pout"></div>
+  </section>
+</main>
 <script>
-(function () {
-  // Same rules as the Sway ledger: more than 1/2 of all votes passes; groups of 2 or fewer are "small".
-  var START = [["bob", 30], ["ann", 20], ["cy", 20], ["di", 15], ["ed", 15]];
-  var NAMES = { bob: "Bob", ann: "Ann", cy: "Cy", di: "Di", ed: "Ed" };
-  var state;
+const $ = (id) => document.getElementById(id);
+const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.textContent = text; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const shortAddr = (a) => (a && a.length > 14 ? a.slice(0, 6) + "..." + a.slice(-4) : a || "");
+const when = (iso) => { try { return new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+const clock = (iso) => { try { return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 
-  function reset() {
-    state = { deleg: {}, treasury: 1000, paid: false };
-    setMsg("Bob has proposed to send all 1,000 points to himself, and voted yes. Hand votes over and watch who can decide.", "");
-    render();
+// A random ID for this browser, so the Payments page can count how many different people used the app.
+let sid = store.get("chainlens.sid", null);
+if (!sid) { sid = "u_" + Math.random().toString(36).slice(2, 12).padEnd(8, "x"); store.set("chainlens.sid", sid); }
+const api = (path) => fetch(path + (path.includes("?") ? "&" : "?") + "sid=" + encodeURIComponent(sid)).then((r) => r.json());
+
+// ---- tabs
+const TABS = ["chat", "perms", "wallets", "activity", "payments"];
+function show(which) {
+  for (const t of TABS) { $(t).hidden = t !== which; $("tab-" + t).className = t === which ? "on" : ""; }
+  if (which === "wallets") { startPrice(); renderAlerts(); renderWatch(); markAlertsRead(); }
+  if (which === "activity") renderActivity();
+  if (which === "payments") renderPayments();
+}
+for (const t of TABS) $("tab-" + t).onclick = () => show(t);
+
+// ---- reason picker (optional everywhere)
+const REASONS = [["", "Choose a reason (optional)"], ["failed", "Why did it fail?"], ["pending", "Why is it stuck?"], ["movements", "Check unexpected token movements"], ["verify", "Get more detailed verification"], ["other", "Other (add a note)"]];
+function reasonPicker(initial) {
+  const wrap = el("div", "row");
+  const sel = document.createElement("select"); sel.style.flex = "1 1 200px"; sel.style.width = "auto";
+  for (const [v, t] of REASONS) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
+  sel.value = initial || "";
+  const note = document.createElement("input"); note.type = "text"; note.maxLength = 200; note.placeholder = "What do you want to know? (saved as a note only)"; note.style.flex = "1 1 220px"; note.style.width = "auto";
+  note.hidden = sel.value !== "other";
+  sel.onchange = () => { note.hidden = sel.value !== "other"; };
+  wrap.append(sel, note);
+  return { wrap, get: () => ({ purpose: sel.value, note: sel.value === "other" ? note.value : "" }) };
+}
+const topPicker = reasonPicker("");
+$("pickerSlot").append(topPicker.wrap);
+
+// ---- chat: ask bar
+const out = $("out");
+const understood = (msg) => { $("understood").textContent = msg || ""; $("understood").hidden = !msg; };
+const CHIPS = [["Who can spend my tokens?", "__perms__"], ["Explain a transaction", "Explain this transaction: "], ["Why did it fail?", "Why did this fail? "], ["Why is it stuck?", "Why is my transaction stuck? "], ["What is in a wallet?", "What is in this wallet? "]];
+for (const [label, prefix] of CHIPS) { const b = el("button", "chip", label); b.type = "button"; b.onclick = () => { if (prefix === "__perms__") { show("perms"); $("pa").focus(); return; } $("q").value = prefix; $("q").focus(); }; $("chips").append(b); }
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("askf").requestSubmit(); } });
+$("askf").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const text = $("q").value.trim();
+  if (!text) { understood("Paste a transaction hash or a wallet address first."); return; }
+  out.replaceChildren(el("p", "mute", "Reading your question..."));
+  try {
+    const r = await api("/api/ask?q=" + encodeURIComponent(text));
+    understood(r.understood);
+    if (r.kind === "tx") { $("hero").hidden = true; investigate(r.hash, { deep: r.deep || $("deep").checked, purpose: r.purpose || undefined, keepMessage: true }); }
+    else if (r.kind === "permissions") { runPerms(r.address); out.replaceChildren(); }
+    else if (r.kind === "wallet") { $("hero").hidden = true; out.replaceChildren(buildWallet({ address: r.address, label: "" }, false).node); }
+    else out.replaceChildren();
+  } catch { out.replaceChildren(el("p", "mute", "Could not reach the app. Is it running?")); }
+});
+
+// Basic first, then the Deep Investigation fills in.
+async function investigate(hash, opts = {}) {
+  show("chat"); $("hero").hidden = true; $("q").value = hash;
+  if (!opts.keepMessage) understood("Basic investigation");
+  const deep = opts.deep !== undefined ? opts.deep : $("deep").checked;
+  const pick = opts.purpose !== undefined ? { purpose: opts.purpose, note: opts.note || "" } : topPicker.get();
+  out.replaceChildren(el("p", "mute", "Investigating..."));
+  try {
+    const q = "hash=" + encodeURIComponent(hash) + (deep ? "&deep=1" : "") + (pick.purpose ? "&purpose=" + encodeURIComponent(pick.purpose) : "") + (pick.note ? "&note=" + encodeURIComponent(pick.note) : "");
+    const d = await api("/api/investigate?" + q);
+    renderInv(d);
+    if (d.ok && d.paid && d.paid.pending) {
+      const p = await api("/api/paid?inv=" + encodeURIComponent(d.investigationId));
+      if (p.ok) { d.findings = d.findings.concat(p.findings); d.paid = p.paid; d.deep = p.deep; if (p.headline) d.headline = p.headline; if (p.autopsy) d.autopsy = p.autopsy; }
+      else { d.deep = { state: "unavailable", text: p.error }; d.paid = { used: false }; }
+      renderInv(d);
+    }
+  } catch { out.replaceChildren(el("p", "mute", "Could not reach the app. Is it running?")); }
+}
+
+function renderFinding(x, withSource) {
+  const row = el("div", "f"); row.append(el("span", "tag " + x.confidence, x.confidence));
+  const body = el("div", "grow"); body.append(el("div", null, x.text));
+  if (x.why) body.append(el("div", "mute", "Why: " + x.why));
+  if (withSource && x.source) body.append(el("div", "mute", "Source: " + x.source));
+  if (x.technical && x.technical.length) {
+    const dt = document.createElement("details"); dt.append(el("summary", null, "Technical details"));
+    const ul = el("ul", "det"); for (const t of x.technical) ul.append(el("li", null, t)); dt.append(ul); body.append(dt);
+  }
+  row.append(body); return row;
+}
+
+function techList(items) {
+  const dt = document.createElement("details"); dt.append(el("summary", null, "Technical details"));
+  const ul = el("ul", "det"); for (const t of items) ul.append(el("li", null, t)); dt.append(ul); return dt;
+}
+function renderAnswer(box, r) {
+  box.replaceChildren();
+  if (!r.ok) { box.append(el("p", "mute", r.error || "Could not answer that.")); return; }
+  const a = el("div", "answer"); a.append(el("strong", null, r.question));
+  for (const l of r.lines) { const row = el("div", "f"); row.append(el("span", "tag " + l.level, l.level)); row.append(el("div", "grow", l.text)); a.append(row); }
+  if (r.paymentTxHash) { const lp = el("p", "mute"); lp.append(link("https://celoscan.io/tx/" + r.paymentTxHash, "Verify the payment on Celoscan")); a.append(lp); }
+  box.append(a);
+}
+function renderAutopsy(d) {
+  const a = d.autopsy; if (!a) return null;
+  const c = el("div", "card"); const head = el("div", "row");
+  head.append(el("h2", "grow", "Transaction Autopsy"), el("span", "tag " + (a.state === "success" ? "success" : a.state === "failed" ? "failed" : a.state === "pending" ? "pending" : "unknown"), a.outcome));
+  c.append(head, el("p", "layer", "What happened, step by step. Built only from evidence. Nothing is guessed."));
+  a.stages.forEach((s, i) => {
+    const st = el("div", "stage"); st.append(el("div", "stagehead", (i + 1) + ". " + s.title));
+    for (const l of s.lines) {
+      const r = el("div", "f"); r.append(el("span", "tag " + l.level, l.level));
+      const b = el("div", "grow"); b.append(el("div", null, l.text));
+      if (l.source) if (l.source === "deep") b.append(el("div", "mute", "Source: __PROVIDER__, through Buy"));
+      if (l.technical && l.technical.length) b.append(techList(l.technical));
+      r.append(b); st.append(r);
+    }
+    c.append(st);
+  });
+  if (a.unknown.length) { c.append(el("h3", "sec", "What remains unknown")); const ul = el("ul", "plain"); for (const u of a.unknown) ul.append(el("li", null, u)); c.append(ul); }
+  c.append(el("h3", "sec", "Where this comes from"));
+  for (const e of a.evidence) { const p = el("p", "mute", e.label + ": " + e.detail + " "); if (e.paymentTxHash) p.append(link("https://celoscan.io/tx/" + e.paymentTxHash, "Verify the payment")); c.append(p); }
+  if (a.needsDeep) {
+    const btn = el("button", null, "Run Deep Investigation to fill this in"); btn.style.marginTop = "6px";
+    btn.onclick = () => investigate(d.hash, { deep: true, purpose: a.state === "pending" ? "pending" : "failed" }); c.append(btn);
+    c.append(el("p", "mute", "ChainLens pays for it."));
+  }
+  if (d.followUps && d.investigationId) {
+    c.append(el("h3", "sec", "Ask a follow-up"));
+    const chips = el("div", "chips"); chips.style.justifyContent = "flex-start"; const box = el("div");
+    for (const f of d.followUps) {
+      const b = el("button", "chip", f.label); b.type = "button";
+      b.onclick = async () => { box.replaceChildren(el("p", "mute", "Looking at the evidence...")); try { renderAnswer(box, await api("/api/followup?inv=" + encodeURIComponent(d.investigationId) + "&q=" + f.key)); } catch { box.replaceChildren(el("p", "mute", "Could not reach the app.")); } };
+      chips.append(b);
+    }
+    c.append(chips, box);
+  }
+  return c;
+}
+
+function renderInv(d) {
+  out.replaceChildren();
+  if (!d.ok) { const c = el("div", "card"); c.append(el("p", null, d.error)); out.append(c); return; }
+
+  if (d.headline) {
+    const h = d.headline, b = el("div", "banner " + h.state);
+    b.append(el("div", "t", h.title)); b.append(el("div", "s", h.sentence));
+    if (h.reason) { const r = el("div", "r"); r.append(el("span", "tag " + h.reason.level, h.reason.level)); r.append(document.createTextNode(" " + h.reason.text)); b.append(r); }
+    out.append(b);
+  }
+  if (d.hash) { const lp = el("p", "mute"); lp.append(link("https://celoscan.io/tx/" + d.hash, "View this transaction on Celoscan")); out.append(lp); }
+
+  const au = renderAutopsy(d); if (au) out.append(au);
+
+  // One explanation only: the Autopsy carries everything. The plain list is used only when there is no Autopsy
+  // (for example a hash the explorer does not know).
+  if (!au) {
+    const basic = d.findings.filter((x) => (x.layer || "basic") === "basic");
+    const c = el("div", "card"); c.append(el("h2", null, "What happened")); c.append(el("p", "layer", "Basic investigation (free)"));
+    for (const x of basic) c.append(renderFinding(x, false));
+    for (const n of d.notes || []) c.append(el("p", "mute", n));
+    out.append(c);
+  } else if ((d.notes || []).length) {
+    const nc = el("div"); for (const n of d.notes) nc.append(el("p", "mute", n)); out.append(nc);
   }
 
-  function analyze(deleg) {
-    var weights = {}, total = 0, i;
-    for (i = 0; i < START.length; i++) { weights[START[i][0]] = START[i][1]; total += START[i][1]; }
-    var ctl = {}, order = [];
-    for (i = 0; i < START.length; i++) {
-      var id = START[i][0], cur = id, seen = {}; seen[id] = true;
-      while (deleg[cur] && deleg[cur] !== cur) {
-        cur = deleg[cur];
-        if (seen[cur]) return { verdict: "grey" };
-        seen[cur] = true;
+  const dp = d.deep || {};
+  const dc = el("div", "card");
+  if (dp.state === "offer") {
+    dc.append(el("h2", null, "Deep Investigation"));
+    if (dp.recommended) { const rec = el("p", null, "The free check was not enough: " + dp.recommended + ". A Deep Investigation may find out more. It is your choice."); rec.style.fontWeight = "600"; dc.append(rec); }
+    dc.append(el("p", "layer", "Gets additional information from __PROVIDER__, through Buy. ChainLens pays about $0.01 for it. It starts only when you press the button."));
+    if (dp.adds && dp.adds.length) { if (dp.adds.length === 1) dc.append(el("p", "mute", "It would " + dp.adds[0].charAt(0).toLowerCase() + dp.adds[0].slice(1))); else { dc.append(el("p", "mute", "For this transaction it would:")); const ul = el("ul", "mute"); for (const a of dp.adds) ul.append(el("li", null, a)); dc.append(ul); } }
+    const picker = reasonPicker(topPicker.get().purpose);
+    const run = el("button", null, "Run Deep Investigation");
+    run.onclick = () => { const g = picker.get(); investigate(d.hash, { deep: true, purpose: g.purpose, note: g.note, keepMessage: false }); };
+    const row = el("div", "row"); row.style.marginTop = "8px"; row.append(picker.wrap, run); dc.append(row);
+    dc.append(el("p", "mute", "Choosing a reason is optional. It only focuses the check."));
+    out.append(dc);
+  } else if (dp.state === "running") {
+    dc.append(el("h2", null, "Deep Investigation in progress"));
+    dc.append(el("p", "mute", (dp.why ? dp.why + " " : "") + "ChainLens is paying __PROVIDER__, through Buy, for additional information. This can take up to a minute."));
+    out.append(dc);
+  } else if (dp.state === "done") {
+    dc.append(el("h2", null, "What the Deep Investigation added"));
+    dc.append(el("p", "layer", "Additional information from __PROVIDER__, through Buy. ChainLens paid for it." + (dp.reused ? " (Previously paid. No new charge.)" : "")));
+    if (dp.why) dc.append(el("p", "mute", dp.why));
+    if (dp.verdict) dc.append(el("p", "verdict", dp.verdict.line));
+    if (dp.completeness) dc.append(el("p", "mute", dp.completeness.text));
+    const deepF = d.findings.filter((x) => x.layer === "deep");
+    if (!au) { for (const x of deepF) dc.append(renderFinding(x, true)); }
+    else {
+      const groups = [["agree", "Confirmed what the free check said"], ["differ", "Disagreed with the free check"], ["new", "New information"], ["missing", "Could not be retrieved"]];
+      const seen = new Set();
+      for (const [k, title] of groups) {
+        const xs = deepF.filter((x) => (groups.some((g) => g[0] === x.kind) ? x.kind : "new") === k);
+        if (!xs.length) continue;
+        dc.append(el("h3", "sec", title));
+        for (const x of xs) { const r = el("div", "f"); r.append(el("span", "tag " + x.confidence, x.confidence)); r.append(el("div", "grow", x.text)); dc.append(r); if (x.technical && x.technical.length) dc.append(techList(x.technical)); }
       }
-      if (!ctl[cur]) { ctl[cur] = { id: cur, w: 0, parts: [] }; order.push(cur); }
-      ctl[cur].w += weights[id];
-      ctl[cur].parts.push([id, weights[id]]);
     }
-    var list = order.map(function (k) { return ctl[k]; }).sort(function (a, b) { return b.w - a.w; });
-    var sum = 0, pass = 0, block = 0;
-    for (i = 0; i < list.length; i++) { sum += list[i].w; if (sum * 2 > total) { pass = i + 1; break; } }
-    sum = 0;
-    for (i = 0; i < list.length; i++) { sum += list[i].w; if (!((total - sum) * 2 > total)) { block = i + 1; break; } }
-    var verdict = pass === 1 ? "red" : (pass <= 2 ? "amber" : "green");
-    return { verdict: verdict, pass: pass, block: block, list: list, total: total };
+    const calls = (d.paid && d.paid.perCall) || [];
+    if (calls.length) {
+      const LBL = { eth_getTransactionByHash: "Transaction record", eth_getTransactionReceipt: "Receipt", debug_traceTransaction: "Step-by-step trace of the call", eth_call: "Balance or allowance check", eth_getTransactionCount: "Wallet transaction count", eth_gasPrice: "Current gas price", eth_blockNumber: "Latest block" };
+      dc.append(el("h3", "sec", "What was checked"));
+      const ul = el("ul", "plain");
+      for (const c2 of calls) ul.append(el("li", null, (LBL[c2.method] || c2.method) + ": " + (c2.ok ? "returned data" : "no usable answer" + (c2.error ? " (" + c2.error + ")" : ""))));
+      dc.append(ul);
+    }
+    out.append(dc);
+  } else if (dp.state === "unavailable") {
+    dc.append(el("h2", null, "Deep Investigation"));
+    dc.append(el("p", "mute", "It could not be completed: " + (dp.text || "no reason given") + " The basic investigation above still stands."));
+    out.append(dc);
   }
 
-  var LINES = {
-    red: "One member can pass proposals alone.",
-    amber: "A small group can pass proposals.",
-    green: "No small group can pass proposals.",
-    grey: "Not enough information to say."
+  const pd = d.paid || {};
+  if (pd.used) {
+    const L = pd.ledger || {};
+    const payHash = pd.paymentTxHash || L.paymentTxHash;
+    const v = el("details", "card"); v.append(el("summary", null, "Verification details"));
+    v.append(el("p", pd.reused ? "verdict" : "mute", pd.reused ? "Previously paid. No new charge." : "Paid by ChainLens: " + (L.amount || "") + " " + (L.currency || "")));
+    const rows = [
+      ["This investigation", d.investigationId],
+      ["Original payment was made in", pd.reused && L.investigationId && L.investigationId !== d.investigationId ? L.investigationId : null],
+      ["Reason", pd.purposeLabel || null], ["Provider", L.provider], ["Route", L.route],
+      ["Checks requested", (L.requested || []).map((r) => r.method).join(", ")],
+      [pd.reused ? "Paid earlier" : "Amount paid", L.amount ? L.amount + " " + L.currency : null],
+      ["Payment transaction", payHash], ["Result digest (sha-256)", L.resultDigest], ["Status", L.status],
+    ];
+    for (const [k, val] of rows) if (val) { const r = el("div", "f"); r.append(el("span", "mute", k)); r.append(el("span", "grow hash", val)); v.append(r); }
+    if (payHash) {
+      const lp = el("p", "mute"); lp.append(link("https://celoscan.io/tx/" + payHash, "Verify the payment on Celoscan"));
+      lp.append(document.createTextNode(". The link shows the payment of " + (L.amount || "") + " " + (L.currency || "") + " to Buy's gateway on Celo. It does not by itself prove which provider answered; the result digest above records what came back."));
+      v.append(lp);
+    }
+    out.append(v);
+  } else if (d.investigationId) {
+    out.append(el("p", "mute", "Investigation ID: " + d.investigationId));
+  }
+}
+
+// ---- wallets: holdings, recent activity, wallet intelligence
+let watch = store.get("chainlens.watch", []);   // [{address,label,lastSeen}]
+const CHECK_TEXT = {
+  confirmed: "Confirmed by the chain",
+  differs: "The explorer and the chain show different numbers. The balance may have changed between the two checks.",
+  "chain-only": "From a Celo node only",
+  "explorer-only": "From the explorer only, not cross-checked",
+};
+function renderHoldings(box, h) {
+  box.replaceChildren(el("h3", "sec", "Holdings"));
+  if (!h.ok) { box.append(el("p", "mute", "Could not read balances right now. This does not mean the wallet is empty. (" + h.error + ")")); return; }
+  const line = (x, sym) => {
+    const r = el("div", "f"); r.append(el("span", "amt", x.amount + " " + sym));
+    const b = el("div", "mute grow");
+    if (x.check === "differs") {
+      b.textContent = "The explorer shows " + x.explorerAmount + " and a Celo node shows " + x.chainAmount + ". The figure shown is the node's reading of the chain. The two can differ if the explorer is behind or the balance changed between the checks.";
+      if (x.explorerHadToken === false) b.textContent += " The explorer did not list this token for the wallet.";
+    } else b.textContent = (CHECK_TEXT[x.check] || "") + (x.explorerNotListed ? ". The explorer did not list this token for the wallet" : "");
+    r.append(b); box.append(r);
   };
-
-  function $(id) { return document.getElementById(id); }
-  function setMsg(text, kind, flash) {
-    var m = $("msg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : "");
-    if (flash) { void m.offsetWidth; m.classList.add("flash"); }
+  if (h.native && h.native.amount !== null) line(h.native, "CELO");
+  for (const t of h.tokens) line(t, t.symbol);
+  if (h.empty) box.append(el("p", "mute", "No CELO or tokens found for this address."));
+  else if (!h.tokens.length) box.append(el("p", "mute", "No well-known stablecoin balance found."));
+  if (h.other && h.other.length) {
+    const d = document.createElement("details"); d.append(el("summary", null, "Other tokens (unverified): " + h.other.length));
+    const ul = el("ul", "det"); for (const t of h.other) ul.append(el("li", null, t.amount + " " + t.symbol + (t.name ? " (" + t.name + ")" : ""))); d.append(ul);
+    d.append(el("p", "mute", "Anyone can create a token with any name. These were not checked, and no value is shown."));
+    box.append(d);
   }
+  for (const n of h.notes || []) box.append(el("p", "mute", n));
+  const src = [h.sources && h.sources.explorer ? "the Celo explorer" : null, h.sources && h.sources.chain ? "a public Celo node" : null].filter(Boolean).join(" and ");
+  box.append(el("p", "mute", "Checked at " + clock(h.checkedAt) + (src ? " from " + src : "") + ". No dollar values are shown."));
+}
 
-  function render() {
-    var r = analyze(state.deleg);
-    var bar = $("bar"); bar.innerHTML = "";
-    r.list.forEach(function (c) {
-      var d = document.createElement("div");
-      d.className = "seg";
-      d.style.flex = "0 0 " + c.w + "%";
-      d.style.background = "var(--m-" + c.id + ")";
-      d.innerHTML = "<b>" + NAMES[c.id] + "</b><span>" + c.w + "</span>";
-      bar.appendChild(d);
-    });
-    var pill = $("pill"); pill.className = "pill " + r.verdict; pill.textContent = r.verdict.charAt(0).toUpperCase() + r.verdict.slice(1);
-    $("vline").textContent = LINES[r.verdict];
-    $("pass").textContent = r.pass + (r.pass === 1 ? " member" : " members");
-    $("block").textContent = r.block + (r.block === 1 ? " member" : " members");
-    $("top").textContent = Math.round(r.list[0].w * 100 / r.total) + "%";
-    var bob = r.list.filter(function (c) { return c.id === "bob"; })[0];
-    $("path").textContent = bob.parts.length > 1
-      ? "Bob holds " + bob.w + " votes: " + bob.parts.map(function (p) { return NAMES[p[0]] + " " + p[1]; }).join(" + ") + "."
-      : "Bob holds his own 30 votes.";
-    $("treasury").textContent = state.treasury.toLocaleString("en-US") + " points";
-    $("prop").textContent = state.paid
-      ? "Proposal: send 1,000 points to Bob. Passed and paid out."
-      : "Proposal: send 1,000 points to Bob. Bob's yes votes: " + bob.w + " of " + r.total + ".";
-    $("a-ann").disabled = !!state.deleg.ann || state.paid;
-    $("a-di").disabled = !!state.deleg.di || state.paid;
-    $("a-exec").disabled = state.paid;
-    $("bar").setAttribute("aria-label", r.list.map(function (c) { return NAMES[c.id] + " " + c.w + " votes"; }).join(", "));
-  }
-
-  function handOver(from) {
-    var before = analyze(state.deleg);
-    var next = {}; for (var k in state.deleg) next[k] = state.deleg[k];
-    next[from] = "bob";
-    var after = analyze(next);
-    if ($("guard").checked && after.verdict === "red" && before.verdict !== "red") {
-      setMsg("Refused by the Sway guard: this hand-over would let Bob pass proposals alone. Nothing changed.", "bad", true);
-      return;
+function renderIntel(box, intel, change, changes) {
+  box.replaceChildren(el("h3", "sec", "Wallet intelligence"));
+  if (change) box.append(el("p", null, change));
+  if (changes && changes.length) {
+    box.append(el("p", "mute", "What changed since you last looked:"));
+    for (const c of changes) {
+      const r = el("div", "f"); r.append(el("span", "tag " + c.status, c.status));
+      const b = el("div", "grow"); b.append(el("div", "unread", c.summary)); if (c.when) b.append(el("div", "mute", c.when));
+      const ul = el("ul", "plain"); for (const t of c.lines) ul.append(el("li", null, t)); b.append(ul);
+      const eb = el("button", "small ghost", "Explain"); eb.onclick = () => investigate(c.hash); b.append(eb);
+      r.append(b); box.append(r);
     }
-    state.deleg = next;
-    var verdictText = after.verdict === "red"
-      ? NAMES[from] + "'s votes went to Bob. Bob can now pass proposals alone."
-      : NAMES[from] + "'s votes went to Bob. A small group can now decide.";
-    setMsg(verdictText, after.verdict === "red" ? "bad" : "");
-    render();
   }
-
-  function execute() {
-    var r = analyze(state.deleg);
-    var bob = r.list.filter(function (c) { return c.id === "bob"; })[0];
-    if (bob.w * 2 > r.total) {
-      state.treasury = 0; state.paid = true;
-      setMsg("The proposal passed with Bob's " + bob.w + " votes alone. The treasury went to Bob.", "bad", true);
-    } else {
-      setMsg("Not enough votes: Bob has " + bob.w + " of " + r.total + ". The treasury is safe.", "good");
+  if (!intel) return;
+  if (intel.signals.length) {
+    box.append(el("p", "mute", "Worth a look. These are counted from the " + intel.window.events + " recent events checked. They describe patterns; they do not say why they happened."));
+    for (const s of intel.signals) {
+      const r = el("div", "f"); r.append(el("span", "tag noted", "noted"));
+      const b = el("div", "grow"); b.append(el("div", null, s.text));
+      if (s.technical && s.technical.length) { const dt = document.createElement("details"); dt.append(el("summary", null, "Technical details")); const ul = el("ul", "det"); for (const t of s.technical) ul.append(el("li", null, t)); dt.append(ul); b.append(dt); }
+      if (s.suggest) { const btn = el("button", "small ghost", s.suggest.label); btn.style.marginTop = "6px"; btn.onclick = () => investigate(s.suggest.hash, s.suggest.purpose ? { deep: true, purpose: s.suggest.purpose } : { deep: false, purpose: "" }); b.append(btn); }
+      r.append(b); box.append(r);
     }
-    render();
-  }
+  } else if (intel.statement) box.append(el("p", "mute", intel.statement));
+  if (intel.partial) box.append(el("p", "mute", intel.partial));
+}
 
-  $("a-ann").addEventListener("click", function () { handOver("ann"); });
-  $("a-di").addEventListener("click", function () { handOver("di"); });
-  $("a-exec").addEventListener("click", execute);
-  $("a-reset").addEventListener("click", function () { $("guard").checked = true; $("glabel").textContent = "Sway guard on"; reset(); });
-  $("guard").addEventListener("change", function () {
-    $("glabel").textContent = this.checked ? "Sway guard on" : "Sway guard off";
-    setMsg(this.checked ? "Sway guard on: hand-overs that make one member decisive will be refused." : "Sway guard off: Sway only reports. Try the takeover again.", "");
-  });
-
-  // Light or dark mode, remembered when the browser allows it.
-  var root = document.documentElement, tbtn = $("theme");
-  function setTheme(t) { root.setAttribute("data-theme", t); tbtn.textContent = t === "light" ? "Dark" : "Light"; }
-  try { var saved = localStorage.getItem("sway-theme"); if (saved) setTheme(saved); } catch (e) {}
-  tbtn.addEventListener("click", function () {
-    var t = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-    setTheme(t);
-    try { localStorage.setItem("sway-theme", t); } catch (e) {}
-  });
-
-  // Live list: read the list of reporting DAOs from the Sway checker on the Onyx chain.
-  var WEB = "https://onyx.testnets.gno.land/";
-  var ADDR = "g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg";
-  var BASE = "gno.land/r/" + ADDR + "/sway";
-  var CHECKER = BASE + "/checker";
-  var RPC = "https://rpc.onyx.testnets.gno.land";
-  var KNOWN = {};
-  KNOWN[BASE + "/dao/open"] = ["Open DAO", "Guard off. The same takeover drains its treasury."];
-  KNOWN[BASE + "/dao/guarded"] = ["Guarded DAO", "Guard on. The decisive hand-over is refused."];
-  KNOWN[BASE + "/dao/playground"] = ["Playground DAO", "Open to everyone. Try the takeover yourself, then reset it."];
-  var webLink = function (path) { return WEB + path.replace(/^gno\.land\//, ""); };
-  var swayWeb = webLink(CHECKER);
-  $("l-open").href = webLink(BASE + "/dao/open");
-  $("l-guard").href = webLink(BASE + "/dao/guarded");
-
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function card(path, verdict, pass, given) {
-    var k = KNOWN[path];
-    var name = k ? k[0] : (given || path.split("/").pop());
-    var desc = k ? k[1] : "A realm that reports its votes to Sway.";
-    var state = verdict
-      ? '<span class="pill ' + verdict + '">' + verdict.charAt(0).toUpperCase() + verdict.slice(1) + '</span><span>' + pass + (pass === 1 ? " member" : " members") + " can pass a proposal</span>"
-      : "";
-    return '<article class="dao"><h3>' + esc(name) + '</h3><p>' + esc(desc) + '</p>' +
-      '<div class="path">' + esc(path) + '</div><div class="state">' + state + '</div>' +
-      '<div class="links"><a href="' + esc(webLink(path)) + '">DAO page</a>' +
-      '<a href="' + esc(swayWeb + ":check/" + path) + '">Sway check</a>' +
-      '<a href="' + esc(swayWeb + ":history/" + path) + '">History</a></div></article>';
+function buildWallet(w, watched) {
+  const card = el("div", "card"); const head = el("div", "row");
+  head.append(el("strong", "grow", (w.label ? w.label + " " : "") + w.address.slice(0, 8) + "..." + w.address.slice(-6)));
+  const badge = el("span", "badge", ""); badge.hidden = true; head.append(badge);
+  const rb = el("button", "small ghost", "Refresh"); head.append(rb);
+  let xb = null;
+  if (watched) {
+    const lab = el("label", "mute"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = w.alerts !== false;
+    cb.onchange = () => { w.alerts = cb.checked; store.set("chainlens.watch", watch); };
+    lab.append(cb, document.createTextNode(" Alerts")); head.append(lab);
+    xb = el("button", "small ghost", "Remove"); head.append(xb);
   }
-  function showFallback() {
-    $("live-status").textContent = "This browser could not read the chain just now. The links below still open the live pages.";
-    $("live-list").innerHTML = Object.keys(KNOWN).map(function (p) { return card(p); }).join("");
-  }
-  function hex(str) {
-    var bytes = new TextEncoder().encode(str), h = "";
-    for (var i = 0; i < bytes.length; i++) h += bytes[i].toString(16).padStart(2, "0");
-    return h;
-  }
-  function decode(b64) {
-    var bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  }
-  (function loadLive() {
-    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
-    fetch(RPC + '/abci_query?path="vm/qrender"&data=0x' + hex(CHECKER + ":json"), ctrl ? { signal: ctrl.signal } : {})
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        clearTimeout(timer);
-        var base = j && j.result && j.result.response && j.result.response.ResponseBase;
-        if (!base || base.Error || !base.Data) throw new Error("no data");
-        var list = JSON.parse(decode(base.Data));
-        if (!Array.isArray(list)) throw new Error("bad data");
-        if (!list.length) {
-          $("live-status").textContent = "Read from the chain just now: no realm reports to Sway yet.";
-          $("live-list").innerHTML = "";
-          return;
-        }
-        $("live-line").classList.add("on");
-        $("live-line-text").textContent = "Live on Onyx: " + list.length + (list.length === 1 ? " DAO reports" : " DAOs report") + " to Sway";
-        $("live-status").textContent = "Read from the chain just now: " + list.length + (list.length === 1 ? " realm reports" : " realms report") + " to Sway.";
-        $("live-list").innerHTML = list.map(function (x) { return card(x.path, x.verdict, x.pass, x.name); }).join("");
-      })
-      .catch(function () { clearTimeout(timer); showFallback(); });
-  })();
+  else { xb = el("button", "small", "Watch this wallet"); xb.onclick = () => { if (!watch.some((x) => x.address.toLowerCase() === w.address.toLowerCase())) watch.push({ address: w.address, label: "", lastSeen: null }); store.set("chainlens.watch", watch); xb.textContent = "Added to Wallets"; xb.disabled = true; }; head.append(xb); }
+  card.append(head);
+  const hold = el("div"), intelBox = el("div"), list = el("div");
+  list.append(el("h3", "sec", "Recent activity"));
+  card.append(hold, intelBox, list);
 
-  // How Sway stops it: the line fills and each step lights up in turn, every time it scrolls into view.
-  (function () {
-    var flow = $("flow");
-    if (!flow) return;
-    var items = flow.querySelectorAll(".fstep");
-    // On phones the line runs down the left; stop it at the last step's circle.
-    function setTail() { var last = items[items.length - 1]; flow.style.setProperty("--tail", (last.offsetHeight - 16) + "px"); }
-    setTail(); window.addEventListener("resize", setTail);
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !("IntersectionObserver" in window)) {
-      items.forEach(function (li) { li.classList.add("lit"); });
-      var n0 = flow.querySelector(".mini-num"); if (n0) n0.textContent = "65";
-      return;
-    }
-    document.body.classList.add("play");
-    var timers = [];
-    function run() {
-      flow.classList.add("run");
-      items.forEach(function (li, i) { timers.push(setTimeout(function () { li.classList.add("lit"); }, 200 + i * 900)); });
-    }
-    function stop() {
-      timers.forEach(clearTimeout); timers = [];
-      flow.classList.remove("run");
-      items.forEach(function (li) { li.classList.remove("lit"); });
-    }
-    var num = flow.querySelector(".mini-num");
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (e.isIntersecting) { run(); } else { stop(); }
+  const load = async () => {
+    badge.hidden = true;
+    hold.replaceChildren(el("h3", "sec", "Holdings"), el("p", "mute", "Loading..."));
+    intelBox.replaceChildren(); list.replaceChildren(el("h3", "sec", "Recent activity"), el("p", "mute", "Loading..."));
+    api("/api/holdings?address=" + encodeURIComponent(w.address)).then((h) => renderHoldings(hold, h)).catch(() => hold.replaceChildren(el("h3", "sec", "Holdings"), el("p", "mute", "Could not read balances right now.")));
+    try {
+      const d = await api("/api/wallet?address=" + encodeURIComponent(w.address) + (watched && w.lastSeen ? "&since=" + encodeURIComponent(w.lastSeen) : ""));
+      list.replaceChildren(el("h3", "sec", "Recent activity"));
+      if (!d.ok) { list.append(el("p", "mute", "Could not load activity for this address right now. This does not mean it has none. (" + d.error + ")")); return; }
+      if (d.state === "none") list.append(el("p", "mute", "The explorer shows no transactions or token transfers for this address."));
+      if (d.state === "incomplete") list.append(el("p", "mute", "Some activity could not be loaded, so we cannot say whether this address has any. This does not mean it has none."));
+      const hadSeen = !!w.lastSeen;
+      const seenIdx = hadSeen ? d.items.findIndex((i) => i.hash === w.lastSeen) : -1;
+      const fresh = hadSeen ? (seenIdx === -1 ? d.items.length : seenIdx) : 0;
+      if (fresh > 0) { badge.textContent = fresh + " new"; badge.hidden = false; }
+      d.items.forEach((it) => {
+        const r = el("div", "f"); r.append(el("span", "tag " + it.status, it.status));
+        const b = el("div", "grow"); b.append(el("div", null, it.summary)); b.append(el("div", "mute", it.when || ""));
+        r.append(b); const eb = el("button", "small ghost", "Explain"); eb.onclick = () => investigate(it.hash); r.append(eb); list.append(r);
       });
-    }, { threshold: 0.45 });
-    io.observe(flow);
-    // Count Bob's votes up from 50 to 65 when step 2 lights.
-    new MutationObserver(function () {
-      var lit = items[1].classList.contains("lit");
-      if (!lit) { num.textContent = "50"; return; }
-      var v = 50, t = setInterval(function () { v += 1; num.textContent = v; if (v >= 65) clearInterval(t); }, 60);
-    }).observe(items[1], { attributes: true, attributeFilter: ["class"] });
-  })();
+      const last = d.items.find((i) => i.when);
+      let change = null;
+      if (d.items.length) {
+        if (!watched) change = null;
+        else if (!hadSeen) change = "First time viewing this wallet.";
+        else if (fresh === 0) change = "Nothing new since you last viewed this wallet. Last activity: " + (last ? last.when : "unknown") + ".";
+        else change = fresh + (fresh === 1 ? " new item" : " new items") + " since you last viewed this wallet: " + d.items.slice(0, Math.min(fresh, 3)).map((i) => i.summary).join("; ") + (fresh > 3 ? "; and more." : ".");
+      }
+      renderIntel(intelBox, d.intel, change, d.changes);
+      for (const n of d.notes || []) list.append(el("p", "mute", n));
+      list.append(el("p", "mute", "Checked at " + clock(d.checkedAt) + " from " + (d.source || "the Celo explorer") + "."));
+      if (watched && d.items[0]) { w.lastSeen = d.items[0].hash; store.set("chainlens.watch", watch); }
+    } catch { list.replaceChildren(el("h3", "sec", "Recent activity"), el("p", "mute", "Could not load activity for this address right now. This does not mean it has none.")); }
+  };
+  rb.onclick = load;
+  if (watched) xb.onclick = () => { watch = watch.filter((x) => x !== w); store.set("chainlens.watch", watch); renderWatch(); };
+  load();
+  return { node: card, load };
+}
 
-  reset();
-})();
+const wout = $("wout");
+$("wf").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const a = $("wa").value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { alert("That does not look like a wallet address (0x + 40 characters)."); return; }
+  if (!watch.some((w) => w.address.toLowerCase() === a.toLowerCase())) watch.push({ address: a, label: $("wl").value.trim(), lastSeen: null });
+  store.set("chainlens.watch", watch); $("wa").value = ""; $("wl").value = ""; renderWatch(); restartPolling();
+});
+// ---- permission check
+const LEVEL = { "review-first": ["rf", "review first"], review: ["rv", "review"], limited: ["lm", "limited"] };
+async function runPerms(address) {
+  show("perms"); $("pa").value = address;
+  const box = $("pout2"); box.replaceChildren(el("p", "mute", "Reading this wallet's permission history. This can take a few seconds..."));
+  let d; try { d = await api("/api/permissions?address=" + encodeURIComponent(address)); } catch { box.replaceChildren(el("p", "mute", "Could not reach the app. Is it running?")); return; }
+  box.replaceChildren();
+  if (!d.ok) { box.append(el("p", "mute", d.error || "Something went wrong.")); return; }
+  const head = el("div", "card");
+  const rf = d.permissions.filter((p) => p.level === "review-first").length;
+  head.append(el("h2", null, d.empty ? "No active spending permissions found" : d.permissions.length + (d.permissions.length === 1 ? " active spending permission" : " active spending permissions")));
+  if (rf) head.append(el("p", null, rf + (rf === 1 ? " is" : " are") + " unlimited and not clearly identified. Worth a look first."));
+  if (d.cancelledCount) head.append(el("p", "mute", d.cancelledCount + " earlier permission" + (d.cancelledCount === 1 ? " was" : "s were") + " already cancelled."));
+  head.append(el("p", "mute", "Checked " + clock(d.checkedAt) + " against a public Celo node. Found through " + (d.source === "sqd" ? "the wallet's full approval history" : "the Celo explorer") + "."));
+  box.append(head);
+  const rows = {};
+  if (d.permissions.length) {
+    const c = el("div", "card");
+    for (const p of d.permissions) {
+      const r = el("div", "f"); const [cls, label] = LEVEL[p.level];
+      r.append(el("span", "tag " + cls, label));
+      const b = el("div", "grow"); b.append(el("div", null, p.text));
+      const meta = el("div", "mute", (p.grantedAt ? "Given " + when(p.grantedAt) + " · " : "") + "token " + shortAddr(p.token) + " · ");
+      if (p.grantTx) { meta.append(link("https://celoscan.io/tx/" + p.grantTx, "approval")); meta.append(document.createTextNode(" · ")); }
+      meta.append(link("https://celoscan.io/address/" + p.spender, "spender"));
+      b.append(meta);
+      const ind = el("div", "mute"); ind.hidden = true; b.append(ind); rows[p.token.toLowerCase() + "|" + p.spender.toLowerCase()] = ind;
+      r.append(b); c.append(r);
+    }
+    box.append(c);
+    const pay = el("div", "card"); pay.append(el("h2", null, "Deep Investigation"));
+    pay.append(el("p", "mute", "Gets additional information from __PROVIDER__, through Buy: it reads these permissions again. ChainLens pays about $0.01 for the whole list. It starts only when you press the button."));
+    const btn = el("button", null, "Run Deep Investigation"); const res = el("div");
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = "Checking..."; res.replaceChildren();
+      let v; try { v = await api("/api/permissions/verify?check=" + encodeURIComponent(d.checkId)); } catch { v = { ok: false, error: "Could not reach the app." }; }
+      btn.disabled = false; btn.textContent = "Run Deep Investigation";
+      if (!v.ok || !v.available) { res.replaceChildren(el("p", "mute", v.error || v.reason || "The check could not be completed.")); return; }
+      const P = v.permissions;
+      res.append(el("p", null, P.agree + " of " + P.checked + " matched the public Celo node." + (P.differ ? " " + P.differ + " did not match, so treat those with care." : "") + (P.noAnswer ? " " + P.noAnswer + " got no answer." : "") + (v.reused ? " Previously paid. No new charge." : "")));
+      if (v.paymentTxHash) { const m = el("p", "mute", "Payment: "); m.append(link("https://celoscan.io/tx/" + v.paymentTxHash, "view on Celoscan")); res.append(m); }
+      for (const x of P.checks) { const ind = rows[x.token.toLowerCase() + "|" + x.spender.toLowerCase()]; if (!ind) continue; ind.hidden = false; ind.textContent = x.state === "agree" ? "Deep Investigation: matches." : x.state === "differ" ? "Deep Investigation: does NOT match. The node said " + x.freeRaw + ", the second source said " + x.paidRaw + "." : "Deep Investigation: no answer."; }
+    };
+    pay.append(btn, res); box.append(pay);
+  }
+  const n = el("div", "card"); n.append(el("h2", null, "What this cannot show"));
+  const ul = el("ul", "plain mute"); for (const t of [...d.notes, ...d.limits]) ul.append(el("li", null, t)); n.append(ul); box.append(n);
+}
+$("pf").addEventListener("submit", (e) => { e.preventDefault(); const a = $("pa").value.trim(); if (a) runPerms(a); });
+
+let priceTimer = null;
+async function loadPrice() {
+  const box = $("priceBox"); if (!box) return;
+  let d; try { d = await api("/api/price"); } catch { d = { ok: false }; }
+  box.replaceChildren();
+  const c = el("div", "pricebox");
+  if (!d.ok) { c.append(el("p", "mute", "CELO price is not available right now.")); box.append(c); return; }
+  const top = el("div", "top"); top.append(el("span", "mute", "CELO"), el("span", "big", d.priceText));
+  if (d.changePct != null) top.append(el("span", d.direction === "down" ? "down" : d.direction === "up" ? "up" : "mute", (d.direction === "down" ? "▼ " : d.direction === "up" ? "▲ " : "") + (d.changePct > 0 ? "+" : "") + d.changePct + "% in 24 hours"));
+  c.append(top);
+  if (d.days && d.days.length) {
+    // A simple line of each day's closing price.
+    const W = 600, H = 70, P = 6, closes = d.days.map((x) => x.close);
+    const hi = Math.max(...closes), lo = Math.min(...closes), span = hi - lo || 1, n = closes.length;
+    const X = (i) => P + (n === 1 ? (W - 2 * P) / 2 : i * (W - 2 * P) / (n - 1)), Y = (v) => P + (hi - v) / span * (H - 2 * P);
+    const NS = "http://www.w3.org/2000/svg", mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    const dir = closes[n - 1] > closes[0] ? "up" : closes[n - 1] < closes[0] ? "down" : "flat";
+    const svg = mk("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", class: "line " + dir, role: "img", "aria-label": "CELO daily closing price, last " + n + " days" });
+    svg.append(mk("polyline", { points: closes.map((v, i) => X(i) + "," + Y(v)).join(" "), fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
+    const bars = el("div", "bars"); bars.append(svg);
+    const tip = el("div", "mute"); tip.style.fontSize = "12px"; tip.textContent = "Daily closing price, last " + n + " days"; bars.append(tip);
+  }
+  box.append(c);
+}
+function startPrice() { loadPrice(); if (!priceTimer) priceTimer = setInterval(loadPrice, 300000); }
+
+function renderWatch() {
+  wout.replaceChildren();
+  if (!watch.length) { wout.append(el("p", "mute", "No wallets yet. Add a public Celo address above.")); return; }
+  for (const w of watch) wout.append(buildWallet(w, true).node);
+}
+
+// ---- activity feed
+const TYPE_LABEL = { free: "free", offer: "offered", decision: "paid decision", paid: "paid", reused: "no charge", unavailable: "unavailable" };
+async function renderActivity() {
+  const box = $("aout"); box.replaceChildren(el("p", "mute", "Loading..."));
+  try {
+    const d = await api("/api/feed");
+    box.replaceChildren();
+    if (!d.events.length) { box.append(el("p", "mute", "Nothing yet. Investigate a transaction in Chat and its decisions will appear here.")); return; }
+    const c = el("div", "card");
+    for (const e of d.events) {
+      const r = el("div", "f"); r.append(el("span", "tag " + e.type, TYPE_LABEL[e.type] || e.type));
+      const b = el("div", "grow"); b.append(el("div", null, e.text));
+      const meta = el("div", "mute", when(e.at) + (e.sid ? " · user " + e.sid.slice(2, 6) : ""));
+      if (e.paymentTxHash) { meta.append(document.createTextNode(" · ")); meta.append(link("https://celoscan.io/tx/" + e.paymentTxHash, "payment on Celoscan")); }
+      b.append(meta); r.append(b); c.append(r);
+    }
+    box.append(c);
+  } catch { box.replaceChildren(el("p", "mute", "Could not load the activity feed.")); }
+}
+
+// ---- payments (proof page)
+async function renderPayments() {
+  const box = $("pout"); box.replaceChildren(el("p", "mute", "Loading..."));
+  try {
+    const d = await api("/api/payments");
+    box.replaceChildren();
+    const T = d.totals;
+    const tiles = el("div", "tiles");
+    for (const [n, label] of [[T.paidCalls, "paid calls"], [T.spentAtMost + " " + T.currency, "spent, at most"], [T.transactionsInvestigated, "transactions investigated with paid evidence"], [T.walletsChecked || 0, "wallets with paid permission checks"], [T.usersSeen, "different users seen"], [T.reusedWithoutCharge, "answers reused with no new charge"]]) {
+      const t = el("div", "tile"); t.append(el("b", null, String(n))); t.append(el("span", null, label)); tiles.append(t);
+    }
+    box.append(tiles);
+    const s = el("div", "card"); s.append(el("h2", null, "Services used"));
+    s.append(el("p", "mute", d.services.length ? d.services.join(", ") + ". Bought through Buy on Celo mainnet, paid by ChainLens." : "No paid calls yet."));
+    s.append(el("p", "mute", "The amount shown is the per-call limit set in this app. The payment transaction on Celoscan is the record of what was actually paid."));
+    box.append(s);
+    if (d.calls.length) {
+      const c = el("div", "card"); c.append(el("h2", null, "Paid calls"));
+      for (const x of d.calls) {
+        const r = el("div", "f"); r.append(el("span", "tag " + (x.status === "paid-but-failed" ? "failed" : "paid"), x.status === "paid-but-failed" ? "paid, incomplete" : "paid"));
+        const b = el("div", "grow"); b.append(el("div", null, (x.amount || "?") + " " + (x.currency || "") + " for " + (x.checks.length || "several") + " checks on " + shortAddr(x.tx || x.address || "")));
+        const meta = el("div", "mute", when(x.at) + (x.purpose ? " · reason: " + x.purpose : "") + (x.sessionId ? " · user " + x.sessionId.slice(2, 6) : "") + " · ");
+        if (x.tx) { meta.append(link("https://celoscan.io/tx/" + x.tx, "transaction")); meta.append(document.createTextNode(" · ")); }
+        if (x.paymentTxHash) meta.append(link("https://celoscan.io/tx/" + x.paymentTxHash, "payment")); else meta.append(document.createTextNode("no payment hash recorded"));
+        if (x.bought) b.append(el("div", "mute", "Bought: " + x.bought + "."));
+        if (x.contributed && x.contributed.length) { b.append(el("div", "mute", "What it contributed:")); const cl = el("ul", "plain mute"); for (const t of x.contributed) cl.append(el("li", null, t)); b.append(cl); }
+        if (x.returned) b.append(el("div", "mute", x.returned + "."));
+        b.append(meta);
+        const dt = document.createElement("details"); dt.append(el("summary", null, "Details"));
+        const ul = el("ul", "det"); for (const t of [x.provider && "Provider: " + x.provider, x.route && "Route: " + x.route, x.checks.length && "Checks: " + x.checks.join(", "), x.paymentTxHash && "Payment transaction: " + x.paymentTxHash, x.resultDigest && "Result digest (sha-256): " + x.resultDigest, x.investigationId && "Investigation: " + x.investigationId].filter(Boolean)) ul.append(el("li", null, t));
+        dt.append(ul); b.append(dt); r.append(b); c.append(r);
+      }
+      box.append(c);
+    }
+  } catch { box.replaceChildren(el("p", "mute", "Could not load the payments page.")); }
+}
+
+// ---- alerts: free data only, while this page is open. They never start a Deep Investigation.
+const ALERT_KEY = "chainlens.alerts";
+let alertsList = store.get(ALERT_KEY, []);          // [{at,label,address,text,hash,kind,read}]
+let alertEvery = store.get("chainlens.alertEvery", 5);   // minutes; 0 = off
+let pollTimer = null;
+const unreadCount = () => alertsList.filter((a) => !a.read).length;
+function updateBadge() { const n = unreadCount(), b = $("alertBadge"); b.textContent = n; b.hidden = n === 0; document.title = (n ? "(" + n + ") " : "") + "Onchain Assistant"; }
+function markAlertsRead() { setTimeout(() => { alertsList.forEach((a) => (a.read = true)); store.set(ALERT_KEY, alertsList); updateBadge(); }, 4000); }
+function markAllReadNow() { alertsList.forEach((a) => (a.read = true)); store.set(ALERT_KEY, alertsList); updateBadge(); renderAlerts(); }
+function notify(title, body) { try { if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body }); n.onclick = () => { try { window.focus(); show("wallets"); n.close(); } catch {} }; } } catch {} }
+function pushAlert(w, text, hash, kind) {
+  alertsList.unshift({ at: new Date().toISOString(), label: w.label || shortAddr(w.address), address: w.address, text, hash: hash || null, kind, read: false });
+  alertsList = alertsList.slice(0, 50); store.set(ALERT_KEY, alertsList); updateBadge(); renderAlerts();
+  notify((w.label || shortAddr(w.address)) + ": Onchain Assistant", text);
+}
+async function pollWallet(w) {
+  if (w.alerts === false) return;
+  const d = await api("/api/wallet?address=" + encodeURIComponent(w.address));
+  if (!d.ok) return;
+  const items = d.items.filter((i) => i.hash);
+  const first = !w.alertSeen;                       // the first look only records a starting point, so there is no flood
+  const seen = new Set(w.alertSeen || []), before = w.alertStatus || {}, sigSeen = new Set(w.sigSeen || []);
+  if (!first) {
+    for (const it of items.slice().reverse()) {
+      const what = it.summary.replace(/^(Failed|Pending): /, "");
+      if (!seen.has(it.hash)) pushAlert(w, it.status === "failed" ? "A transaction failed: " + what : it.status === "pending" ? "A transaction is pending: " + what : "New activity: " + what, it.hash, it.status);
+      else if (before[it.hash] === "pending" && it.status !== "pending") pushAlert(w, "A pending transaction is now " + it.status + ": " + what, it.hash, it.status);
+    }
+    for (const sg of (d.intel && d.intel.signals) || []) { if (!sigSeen.has(sg.key + "|" + sg.text)) pushAlert(w, "Worth a look: " + sg.text, sg.suggest && sg.suggest.hash, "signal"); }
+  }
+  w.alertSeen = [...new Set([...items.map((i) => i.hash), ...seen])].slice(0, 80);
+  w.alertStatus = Object.fromEntries(items.map((i) => [i.hash, i.status]));
+  w.sigSeen = [...new Set([...(((d.intel && d.intel.signals) || []).map((sg) => sg.key + "|" + sg.text)), ...sigSeen])].slice(0, 80);
+  store.set("chainlens.watch", watch);
+}
+async function pollNow() { for (const w of watch.slice()) { try { await pollWallet(w); } catch {} } }
+function restartPolling() { clearInterval(pollTimer); pollTimer = null; if (!alertEvery) return; pollNow(); pollTimer = setInterval(pollNow, alertEvery * 60000); }
+
+function renderAlerts() {
+  const box = $("alertsBox"); box.replaceChildren();
+  const c = el("div", "card"); c.style.marginTop = "0";
+  const head = el("div", "row"); head.append(el("h2", "grow", "Alerts"));
+  const sel = document.createElement("select"); sel.style.width = "auto"; sel.style.flex = "0 0 auto";
+  for (const [v, t] of [[0, "Alerts off"], [2, "Check every 2 min"], [5, "Check every 5 min"], [10, "Check every 10 min"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
+  sel.value = String(alertEvery); sel.onchange = () => { alertEvery = Number(sel.value); store.set("chainlens.alertEvery", alertEvery); restartPolling(); };
+  head.append(sel); c.append(head);
+  c.append(el("p", "mute", "Alerts check your watched wallets with free data while this page is open, and tell you about new activity, failures, pending transactions and anything worth a look. They never start a Deep Investigation. You choose."));
+  if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+    const nb = el("button", "small ghost", "Turn on pop-up notifications"); nb.onclick = async () => { try { await Notification.requestPermission(); } catch {} renderAlerts(); }; c.append(nb);
+  } else if ("Notification" in window && Notification.permission === "denied") c.append(el("p", "mute", "Pop-up notifications are blocked in this browser. Alerts still appear here and in the tab title."));
+  if (!alertsList.length) c.append(el("p", "mute", watch.length ? "No alerts yet. The first check only records where each wallet stands now." : "Add a wallet below to start."));
+  for (const a of alertsList.slice(0, 10)) {
+    const r = el("div", "f"); r.append(el("span", "tag " + (a.kind === "signal" ? "noted" : a.kind === "failed" ? "failed" : a.kind === "pending" ? "pending" : a.read ? "unknown" : "success"), a.kind === "signal" ? "noted" : a.kind === "failed" ? "failed" : a.kind === "pending" ? "pending" : (a.read ? "earlier" : "new")));
+    const b = el("div", "grow"); b.append(el("div", a.read ? null : "unread", a.text)); b.append(el("div", "mute", a.label + " · " + when(a.at)));
+    if (a.hash) { const eb = el("button", "small ghost", "Explain"); eb.onclick = () => { a.read = true; store.set(ALERT_KEY, alertsList); updateBadge(); investigate(a.hash); }; b.append(eb); }
+    r.append(b); c.append(r);
+  }
+  if (unreadCount()) { const mb = el("button", "small ghost", "Mark all read (" + unreadCount() + ")"); mb.style.marginTop = "6px"; mb.style.marginRight = "6px"; mb.onclick = markAllReadNow; c.append(mb); }
+  if (alertsList.length) { const cb = el("button", "small ghost", "Clear alerts"); cb.style.marginTop = "6px"; cb.onclick = () => { alertsList = []; store.set(ALERT_KEY, alertsList); updateBadge(); renderAlerts(); }; c.append(cb); }
+  box.append(c);
+}
+renderAlerts(); updateBadge(); restartPolling();
 </script>
 </body>
 </html>
