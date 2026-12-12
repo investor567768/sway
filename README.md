@@ -10,6 +10,8 @@ Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1
 
 **No wallet needed to look.** Open https://sway-guard.vercel.app or the Sway checker below in any browser.
 
+**Demo video (64 seconds):** https://youtu.be/k0L_QWY_Kog
+
 Sway is an independent community project. It is not affiliated with or endorsed by Gno.land. It was built with AI assistance (Claude), disclosed here.
 
 ## Live on Onyx
@@ -55,6 +57,8 @@ Two identical demo DAOs each start with five members (bob 30, ann 20, cy 20, di 
    - **Guarded DAO (guard on):** the hand-over is refused. Bob stays at 50 votes, the proposal cannot pass, and the treasury keeps all 1,000 points.
 
 Sway's "what if" shows the danger before step 2: it says Bob could then pass proposals alone.
+
+Both outcomes are checked by the story tests (`gno test ./...`). To run the whole takeover on the Onyx DAOs with one command, use `bash scripts/deploy.sh film`.
 
 ## Try it yourself on chain
 
