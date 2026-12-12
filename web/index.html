@@ -558,9 +558,13 @@ pre code { font-size: 12.5px; }
   }
   (function loadLive() {
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
-    fetch(RPC + '/abci_query?path=%22vm/qrender%22&data=' + encodeURIComponent(b64(CHECKER + ":json")), ctrl ? { signal: ctrl.signal } : {})
-      .then(function (r) { return r.json(); })
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
+    var opts = ctrl ? { signal: ctrl.signal } : {};
+    var direct = RPC + '/abci_query?path=%22vm/qrender%22&data=' + encodeURIComponent(b64(CHECKER + ":json"));
+    // First ask this site's own /api/live (it reads the chain for us); if that fails, ask the chain directly.
+    fetch("/api/live", opts)
+      .then(function (r) { if (!r.ok) throw new Error("api"); return r.json(); })
+      .catch(function () { return fetch(direct, opts).then(function (r) { return r.json(); }); })
       .then(function (j) {
         clearTimeout(timer);
         var base = j && j.result && j.result.response && j.result.response.ResponseBase;
