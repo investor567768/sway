@@ -291,6 +291,13 @@ Version 2 (the current pages):
 | `Setup` on the Guarded DAO | 1782556 | `V1R4KAU4+KvxpXezpvNZOg1ZyLOsFb0lTRyaIwramUI=` |
 | `Reset` on the Playground DAO | 1782557 | `uqLzBxuTzF1HWifWgUtEizD9iX4rlO9zsg5WRiL3hzU=` |
 
+The takeover, run on Onyx on 14 Dec 2026 with `bash scripts/deploy.sh film`:
+
+| DAO | What happened on chain | Result you can check now |
+|---|---|---|
+| Open DAO (guard off) | Bob voted yes on proposal #1 (height 1860056, tx `tHV2FkuFlbEyeJnNy24Sh754qLuDi9kUbMVUjzFmBUw=`). Ann and Di handed their votes to Bob (30 + 20 + 15 = 65). Bob executed proposal #1. | Treasury 0, 1,000 points paid out to Bob, proposal #1 "Paid out" with 65 of 100 yes votes, Sway verdict **Red**. [Open DAO page](https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/open) |
+| Guarded DAO (guard on) | Bob proposed and voted yes. Ann handed her votes to Bob (50). Di's hand-over to Bob was refused by the guard. Bob's `Execute 1` failed on chain with `not enough yes votes: 50 of 100`. | Treasury still 1,000, proposal #1 open with 50 of 100 yes votes, Sway verdict **Amber**. [Guarded DAO page](https://onyx.testnets.gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/guarded) |
+
 Version 1 (first deploy, 10 Dec 2026, still live; its code is in this repository's history at commit `9aeb970`). `p/.../sway/power` and `p/.../sway/ledger` are shared by both versions.
 
 | Step | Height | Transaction hash |
