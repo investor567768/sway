@@ -14,6 +14,19 @@ Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1
 
 Sway is an independent community project. It is not affiliated with or endorsed by Gno.land. It was built with AI assistance (Claude), disclosed here.
 
+## Live on Gno.land mainnet
+
+Deployed on mainnet (`gnoland-1`) on 16 Dec 2026, from the same key as on Onyx. New mainnet packages are switched on by the GPAS review, one by one (status: https://gpas.gno.land).
+
+| What | Link |
+|---|---|
+| Sway checker (mainnet) | https://gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker |
+| Open DAO (mainnet) | https://gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/open |
+| Guarded DAO (mainnet) | https://gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/guarded |
+| Playground DAO (mainnet) | https://gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground |
+
+Mainnet realm path: `gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker`
+
 ## Live on Onyx
 
 | What | Link |
@@ -116,7 +129,7 @@ The Gnome Tavern criteria, and where to check each one in Sway:
 
 | Criterion | What the hackathon asks for | Where to check it |
 |---|---|---|
-| Technical quality (40%) | Correct, clear code that works as described in the deployment | Eight Gno packages and realms live on Onyx (links above). 35 tests across all of them (`gno test ./...`). The exact voting model is stated below, and every number on a Sway page shows the path behind it. Read the code in the Source tab of any live page. |
+| Technical quality (40%) | Correct, clear code that works as described in the deployment | Eight Gno packages and realms live on Onyx and deployed on Gno.land mainnet (links above). The takeover was run for real on Onyx: the Open DAO was drained and the Guarded DAO refused it (see Evidence). 35 tests across all of them (`gno test ./...`). The exact voting model is stated below, and every number on a Sway page shows the path behind it. Read the code in the Source tab of any live page. |
 | User appeal (20%) | Something people would want to use or share, with a clear and polished experience | A guard that stops one member from quietly taking over a DAO, one plain verdict (Red, Amber, Green or Grey), the Pass and Block Numbers, a free "what if" before handing over votes, a share-ready check page with a vote bar for any reporting DAO, and an open Playground DAO with a form for every step, so anyone can try the takeover on chain without typing commands. |
 | Creativity (20%) | An original idea, or a fresh take on what can be built on Gno.land | Code auditors read the code. Sway reads live voting power, which changes without the code changing. Gno's own caller identity proves which realm reports, and the opt-in ledger turns that into a reusable standard. |
 | Docs and demo (20%) | A clear README and a demo that clearly shows what the product does | This README, the demo video (link below), and `scripts/preview.sh`, which replays the takeover on a local chain for both the open and the guarded DAO. |
@@ -268,7 +281,7 @@ Then open `http://localhost:8888/r/sway/checker` and `http://localhost:8888/r/sw
 
 `scripts/preview.sh` uses gnodev's public test account, which exists only on local development chains and holds no value.
 
-## Deploy to Onyx
+## Deploy to Onyx or mainnet
 
 ```bash
 bash scripts/deploy.sh prepare   # copy, switch paths to your address, run all tests
@@ -276,9 +289,10 @@ bash scripts/deploy.sh upgrade   # deploy everything not yet on chain, in order,
 bash scripts/deploy.sh status    # confirm every package is on chain
 bash scripts/deploy.sh story open propose   # then vote, ann, di, execute (and the same for guarded)
 bash scripts/deploy.sh play Hand ann bob    # any Playground function
+bash scripts/deploy.sh film      # the whole takeover in both DAOs, password asked once
 ```
 
-Edit `ADDR` and `KEY` at the top of `scripts/deploy.sh` first.
+Put `mainnet` first to use Gno.land mainnet instead (for example `bash scripts/deploy.sh mainnet upgrade`); it uses chain `gnoland-1` and lower fees. Edit `ADDR` and `KEY` at the top of `scripts/deploy.sh` first.
 
 ## Evidence on Onyx (`onyx-1`)
 

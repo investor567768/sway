@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Deploys Sway to the Gno Onyx testnet under your own address.
+# Put "mainnet" first to use Gno.land mainnet instead (chain gnoland-1), for example:
+#   deploy.sh mainnet balance      deploy.sh mainnet upgrade      deploy.sh mainnet status
 # Run inside Ubuntu (Windows Terminal on Windows).
 #
 #   deploy.sh prepare        copy this repository, switch package paths to your address, run all tests
@@ -27,6 +29,19 @@ GNO="$HOME/.gno/bin/gno"
 GNOKEY="$HOME/.gno/bin/gnokey"
 ORDER="power ledger view daokit checker open guarded playground"
 PW=""
+FEE_PKG=2000000ugnot
+FEE_CALL=2000000ugnot
+NET=testnet
+if [ "${1:-}" = "mainnet" ]; then
+  shift
+  NET=mainnet
+  CHAIN=gnoland-1
+  RPC=https://rpc.gno.land:443
+  WEB=https://gno.land
+  # Mainnet floor is 0.001 ugnot per gas; these fees are about 5x that, to stay safe under load.
+  FEE_PKG=500000ugnot
+  FEE_CALL=300000ugnot
+fi
 
 pkgpath() {
   case "$1" in
@@ -80,7 +95,7 @@ addpkg() {
   fi
   echo "--- Deploying $path"
   if key maketx addpkg -pkgpath "$path" -pkgdir "$OUT/$(pkgdir "$1")" \
-    -gas-fee 2000000ugnot -gas-wanted 90000000 -broadcast \
+    -gas-fee "$FEE_PKG" -gas-wanted 90000000 -broadcast \
     -chainid "$CHAIN" -remote "$RPC"; then
     echo "--- Live: $WEB/${path#gno.land/}"
   else
@@ -97,7 +112,7 @@ call() {
   local args=()
   for a in "$@"; do args+=(-args "$a"); done
   key maketx call -pkgpath "$path" -func "$fn" "${args[@]}" \
-    -gas-fee 2000000ugnot -gas-wanted 60000000 -broadcast \
+    -gas-fee "$FEE_CALL" -gas-wanted 60000000 -broadcast \
     -chainid "$CHAIN" -remote "$RPC"
   echo "--- DAO page:   $WEB/${path#gno.land/}"
   echo "--- Sway check: $WEB/r/$ADDR/sway/checker:check/$path"
@@ -124,7 +139,7 @@ step() { local dao="$1" note="$2"; shift 2; echo; echo ">>> $note"; call "$dao" 
 film() {
   read -rsp "Key password for $KEY (typed once, not shown): " PW; echo
   say "OPEN DAO: Sway guard OFF. 5 members, 100 votes, 1,000 points in the treasury."
-  step open "Bob proposes to send all 1,000 points to himself" DemoPropose bob bob 1000
+  echo; echo ">>> Bob's proposal #1 (send all 1,000 points to himself) is already open on chain"; sleep 3
   step open "Bob votes yes with his own 30 votes" DemoVote 1 bob
   step open "Ann hands her 20 votes to Bob (Bob: 50)" DemoDelegate ann bob
   step open "Di hands her 15 votes to Bob (Bob: 65, he can decide alone)" DemoDelegate di bob
@@ -145,20 +160,27 @@ upgrade() {
   if [ ! -d "$OUT/r/checker" ]; then
     echo "STOP: run 'bash scripts/deploy.sh prepare' first."; exit 1
   fi
+  echo "--- Network: $NET ($CHAIN, $RPC)"
+  "$GNOKEY" query "bank/balances/$ADDR" -remote "$RPC" | grep data || true
   read -rsp "Key password for $KEY (typed once, not shown): " PW; echo
   for p in $ORDER; do
     if live "$(pkgpath "$p")"; then
       echo "--- Already live, skipped: $(pkgpath "$p")"
-    else
-      addpkg "$p"
+    elif ! addpkg "$p"; then
+      echo
+      echo "STOPPED at $(pkgpath "$p")."
+      echo "On mainnet, a new package can wait in the GPAS review before it is live, and the next"
+      echo "package needs it. Check https://gpas.gno.land , then run this same command again later:"
+      echo "packages that are already live are skipped."
+      PW=""; exit 1
     fi
   done
   echo "--- Waiting 15 seconds so every RPC node has the new packages"
   sleep 15
   echo "--- Setting up the three DAOs (a DAO that is already set up is skipped)"
-  call open Setup || echo "--- open: already set up, skipped"
-  call guarded Setup || echo "--- guarded: already set up, skipped"
-  call playground Reset
+  call open Setup || echo "--- open: not set up now (already set up, or still waiting in GPAS review)"
+  call guarded Setup || echo "--- guarded: not set up now (already set up, or still waiting in GPAS review)"
+  call playground Reset || echo "--- playground: not reset now (maybe still waiting in GPAS review)"
   PW=""
   echo
   echo "DONE. Sway checker: $WEB/r/$ADDR/sway/checker"
