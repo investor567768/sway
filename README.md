@@ -12,6 +12,8 @@ Built for the Gnome Tavern hackathon. Live on the Gno.land Onyx testnet (`onyx-1
 
 **Demo video (64 seconds):** https://youtu.be/k0L_QWY_Kog
 
+**On X:** [launch post with the demo video](https://x.com/kingChrys494/status/2133476535193473277) and [the mainnet update](https://x.com/kingChrys494/status/2133618374697799997).
+
 Sway is an independent community project. It is not affiliated with or endorsed by Gno.land. It was built with AI assistance (Claude), disclosed here.
 
 ## Live on Gno.land mainnet
