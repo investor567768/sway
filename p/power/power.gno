@@ -106,16 +106,16 @@ func Analyze(holders []Holder, delegations map[string]string, th Threshold, smal
 	final := map[string]string{}
 	for _, id := range order {
 		seen := map[string]bool{id: true}
-		cur := id
+		node := id
 		hops := 0
 		for {
-			next, ok := delegations[cur]
-			if !ok || next == cur {
+			next, ok := delegations[node]
+			if !ok || next == node {
 				break
 			}
 			if _, known := weights[next]; !known {
 				res.Verdict = Grey
-				res.Reason = cur + " delegates to unknown holder " + next
+				res.Reason = node + " delegates to unknown holder " + next
 				return res
 			}
 			if seen[next] {
@@ -124,7 +124,7 @@ func Analyze(holders []Holder, delegations map[string]string, th Threshold, smal
 				return res
 			}
 			seen[next] = true
-			cur = next
+			node = next
 			hops++
 			if hops > MaxChain {
 				res.Verdict = Grey
@@ -135,7 +135,7 @@ func Analyze(holders []Holder, delegations map[string]string, th Threshold, smal
 		if hops > res.MaxHops {
 			res.MaxHops = hops
 		}
-		final[id] = cur
+		final[id] = node
 	}
 
 	// Add up weight per controller, keeping first-seen order for stable output.
