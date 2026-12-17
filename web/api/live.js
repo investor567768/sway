@@ -1,6 +1,6 @@
-// Vercel function: asks the Onyx chain for the Sway checker's JSON list,
+// Vercel function: asks Gno.land mainnet for the Sway checker's JSON list,
 // so the page reads it from its own address (no browser-to-RPC call needed).
-const RPC = "https://rpc.onyx.testnets.gno.land";
+const RPC = "https://rpc.gno.land";
 const QUERY = "gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker:json";
 
 module.exports = async (req, res) => {

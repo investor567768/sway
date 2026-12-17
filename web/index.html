@@ -227,7 +227,7 @@ pre code { font-size: 12.5px; }
     <a class="mark" href="#"><svg class="logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g transform="rotate(-14 12 12)"><rect x="2" y="9" width="10" height="6" rx="1.5" fill="#7d89ff"/><rect x="12.6" y="9" width="5" height="6" rx="1.2" fill="#4fb3c8"/><rect x="18.2" y="9" width="3.8" height="6" rx="1.2" fill="#a58be8"/></g><rect x="11.4" y="4" width="1.2" height="16" rx=".6" fill="currentColor"/></svg><span>Sway</span></a>
     <nav aria-label="Main">
       <a class="hide-s" href="#how">How it works</a>
-      <a class="hide-s" href="#live">Live on Onyx</a>
+      <a class="hide-s" href="#live">Live on mainnet</a>
       <a class="hide-s" href="#try">Try it</a>
       <a href="https://github.com/investor567768/sway">Code</a>
       <button class="theme" id="theme" type="button" aria-label="Switch light or dark mode">Light</button>
@@ -239,7 +239,7 @@ pre code { font-size: 12.5px; }
       <h1>One member should never be able to empty the treasury alone.</h1>
       <p class="lead">Sway shows how many members it takes to pass a proposal in a Gno DAO, and refuses any hand-over of votes that would let one member decide alone.</p>
       <p class="sub">Auditors read the code. Sway reads the power.</p>
-      <a class="live-line" id="live-line" href="#live"><span class="dot" aria-hidden="true"></span><span id="live-line-text">Live on the Onyx testnet</span></a>
+      <a class="live-line" id="live-line" href="#live"><span class="dot" aria-hidden="true"></span><span id="live-line-text">Live on Gno.land mainnet</span></a>
 
       <div class="sim" aria-label="Try the takeover">
         <div class="sim-head">
@@ -278,7 +278,7 @@ pre code { font-size: 12.5px; }
         </div>
         <p class="msg" id="msg" role="status" aria-live="polite"></p>
       </div>
-      <p class="note">This box is a copy that runs in your browser. The same takeover runs for real on the Onyx testnet in the <a id="l-open" href="#live">Open DAO</a> and the <a id="l-guard" href="#live">Guarded DAO</a>.</p>
+      <p class="note">This box is a copy that runs in your browser. The same takeover ran for real on Gno.land mainnet in the <a id="l-open" href="#live">Open DAO</a> and the <a id="l-guard" href="#live">Guarded DAO</a>.</p>
     </section>
 
     <section class="block" id="how">
@@ -321,15 +321,15 @@ pre code { font-size: 12.5px; }
     </section>
 
     <section class="block" id="live">
-      <h2>Live on the Onyx testnet</h2>
+      <h2>Live on Gno.land mainnet</h2>
       <p>Every realm below reports to the Sway checker on chain. This list is read from the chain when the page opens, so a new DAO that uses the Sway ledger shows up here by itself. The demo DAOs use demo members, and their points are not real coins.</p>
       <p class="live-status" id="live-status" role="status">Reading the chain…</p>
       <div class="live" id="live-list"></div>
     </section>
 
     <section class="block" id="try">
-      <h2>Try it yourself on chain</h2>
-      <p>The Playground DAO is open to everyone. Any account can act for the demo members, join with its own votes, turn the guard off and on, and reset it. You need a Gno key with a little test GNOT from the faucet.</p>
+      <h2>Try it yourself on the testnet</h2>
+      <p>The same Playground DAO runs on the Onyx testnet, where test GNOT is free from the faucet, so this is the easiest place to try it. It is open to everyone. Any account can act for the demo members, join with its own votes, turn the guard off and on, and reset it. You need a Gno key with a little test GNOT from the faucet.</p>
       <ol class="try">
         <li><code>Hand ann bob</code>: Ann hands her 20 votes to Bob. Bob now holds 50 of 100.</li>
         <li><code>Hand di bob</code>: Di tries to hand her 15 votes to Bob. The guard refuses it on chain.</li>
@@ -512,16 +512,16 @@ pre code { font-size: 12.5px; }
     try { localStorage.setItem("sway-theme", t); } catch (e) {}
   });
 
-  // Live list: read the list of reporting DAOs from the Sway checker on the Onyx chain.
-  var WEB = "https://onyx.testnets.gno.land/";
+  // Live list: read the list of reporting DAOs from the Sway checker on Gno.land mainnet.
+  var WEB = "https://gno.land/";
   var ADDR = "g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg";
   var BASE = "gno.land/r/" + ADDR + "/sway";
   var CHECKER = BASE + "/checker";
-  var RPC = "https://rpc.onyx.testnets.gno.land";
+  var RPC = "https://rpc.gno.land";
   var KNOWN = {};
   KNOWN[BASE + "/dao/open"] = ["Open DAO", "Guard off. The same takeover drains its treasury."];
   KNOWN[BASE + "/dao/guarded"] = ["Guarded DAO", "Guard on. The decisive hand-over is refused."];
-  KNOWN[BASE + "/dao/playground"] = ["Playground DAO", "Open to everyone. Try the takeover yourself, then reset it."];
+  KNOWN[BASE + "/dao/playground"] = ["Playground DAO", "Open to everyone with a Gno wallet. Try the takeover yourself, then reset it."];
   var webLink = function (path) { return WEB + path.replace(/^gno\.land\//, ""); };
   var swayWeb = webLink(CHECKER);
   $("l-open").href = webLink(BASE + "/dao/open");
@@ -577,7 +577,7 @@ pre code { font-size: 12.5px; }
           return;
         }
         $("live-line").classList.add("on");
-        $("live-line-text").textContent = "Live on Onyx: " + list.length + (list.length === 1 ? " DAO reports" : " DAOs report") + " to Sway";
+        $("live-line-text").textContent = "Live on mainnet: " + list.length + (list.length === 1 ? " DAO reports" : " DAOs report") + " to Sway";
         $("live-status").textContent = "Read from the chain just now: " + list.length + (list.length === 1 ? " realm reports" : " realms report") + " to Sway.";
         $("live-list").innerHTML = list.map(function (x) { return card(x.path, x.verdict, x.pass, x.name); }).join("");
       })
