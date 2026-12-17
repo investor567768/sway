@@ -16,7 +16,7 @@ Sway is an independent community project. It is not affiliated with or endorsed 
 
 ## Live on Gno.land mainnet
 
-Deployed on mainnet (`gnoland-1`) on 16 Dec 2026, from the same key as on Onyx. New mainnet packages are switched on by the GPAS review, one by one (status: https://gpas.gno.land).
+Live on mainnet (`gnoland-1`) since 17 Dec 2026, deployed from the same key as on Onyx and switched on by the GPAS review (status: https://gpas.gno.land).
 
 | What | Link |
 |---|---|
@@ -26,6 +26,13 @@ Deployed on mainnet (`gnoland-1`) on 16 Dec 2026, from the same key as on Onyx. 
 | Playground DAO (mainnet) | https://gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/dao/playground |
 
 Mainnet realm path: `gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker`
+
+The takeover, run for real on mainnet on 17 Dec 2026 (`FILM_FRESH=1 bash scripts/deploy.sh mainnet film`):
+
+- Open DAO (guard off): Ann and Di handed their votes to Bob (30 + 20 + 15 = 65), Bob executed proposal #1, and the treasury paid all 1,000 points to Bob. Treasury now 0, Sway verdict **Red**.
+- Guarded DAO (guard on): Di's hand-over was refused by the guard, and Bob's `Execute 1` failed on mainnet with `not enough yes votes: 50 of 100`. Treasury still 1,000, Sway verdict **Amber**.
+- The mainnet Sway checker lists all three DAOs: Open DAO Red, Guarded DAO Amber, Playground DAO Green.
+- Note on the first mainnet deploy: Gno v1.9.0 reserves the name `cur`, and `p/power` used it as a local variable, so mainnet refused it. Renamed to `node` and redeployed on 17 Dec (power at height 2347744).
 
 ## Live on Onyx
 

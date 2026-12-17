@@ -139,7 +139,11 @@ step() { local dao="$1" note="$2"; shift 2; echo; echo ">>> $note"; call "$dao" 
 film() {
   read -rsp "Key password for $KEY (typed once, not shown): " PW; echo
   say "OPEN DAO: Sway guard OFF. 5 members, 100 votes, 1,000 points in the treasury."
-  echo; echo ">>> Bob's proposal #1 (send all 1,000 points to himself) is already open on chain"; sleep 3
+  if [ "${FILM_FRESH:-}" = "1" ]; then
+    step open "Bob proposes to send all 1,000 points to himself" DemoPropose bob bob 1000
+  else
+    echo; echo ">>> Bob's proposal #1 (send all 1,000 points to himself) is already open on chain"; sleep 3
+  fi
   step open "Bob votes yes with his own 30 votes" DemoVote 1 bob
   step open "Ann hands her 20 votes to Bob (Bob: 50)" DemoDelegate ann bob
   step open "Di hands her 15 votes to Bob (Bob: 65, he can decide alone)" DemoDelegate di bob
