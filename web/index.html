@@ -152,6 +152,11 @@ footer { margin: 56px 0 0; padding: 22px 0 32px; border-top: 1px solid var(--lin
 
 .live-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 10px; }
 .live-line:hover { color: var(--text); border-color: var(--brand); }
+.hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.hero-links .live-line { margin-top: 0; }
+.mn-btn { display: inline-flex; align-items: center; font-size: 13px; color: var(--text); text-decoration: none; border: 1px solid var(--brand); border-radius: 999px; padding: 5px 12px; }
+.mn-btn:hover { color: var(--brand); }
+.mn-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--grey); }
 .live-line.on .dot { background: var(--green); box-shadow: 0 0 0 0 rgba(57,168,118,.6); animation: ping 2.4s ease-out infinite; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(57,168,118,.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(57,168,118,0); } }
@@ -239,7 +244,10 @@ pre code { font-size: 12.5px; }
       <h1>One member should never be able to empty the treasury alone.</h1>
       <p class="lead">Sway shows how many members it takes to pass a proposal in a Gno DAO, and refuses any hand-over of votes that would let one member decide alone.</p>
       <p class="sub">Auditors read the code. Sway reads the power.</p>
-      <a class="live-line" id="live-line" href="#live"><span class="dot" aria-hidden="true"></span><span id="live-line-text">Live on Gno.land mainnet</span></a>
+      <div class="hero-links">
+        <a class="live-line" id="live-line" href="#live"><span class="dot" aria-hidden="true"></span><span id="live-line-text">Live on Gno.land mainnet</span></a>
+        <a class="mn-btn" href="https://gno.land/r/g18pt48gtsxdrhdveuq7yay2nsacf35gpledwlmg/sway/checker">See it on mainnet</a>
+      </div>
 
       <div class="sim" aria-label="Try the takeover">
         <div class="sim-head">
@@ -279,6 +287,15 @@ pre code { font-size: 12.5px; }
         <p class="msg" id="msg" role="status" aria-live="polite"></p>
       </div>
       <p class="note">This box is a copy that runs in your browser. The same takeover ran for real on Gno.land mainnet in the <a id="l-open" href="#live">Open DAO</a> and the <a id="l-guard" href="#live">Guarded DAO</a>.</p>
+    </section>
+
+    <section class="block">
+      <h2>This happens with real money</h2>
+      <div class="cases">
+        <div class="case"><b>$24 million</b>Compound, 2024. One holder gathered votes over about three months and narrowly passed a payout to his own group's vault. It was later withdrawn.</div>
+        <div class="case"><b>$470,000</b>Build Finance DAO, 2022. One member collected enough votes to take the token contract, minting keys and treasury.</div>
+        <div class="case"><b>2 delegates</b>A study of 54 DAOs found a median of two delegates was enough to pass 50% of delegated votes.</div>
+      </div>
     </section>
 
     <section class="block" id="how">
@@ -365,15 +382,6 @@ pre code { font-size: 12.5px; }
             <li>A DAO that does not use the ledger shows Grey. Sway does not guess.</li>
           </ul>
         </div>
-      </div>
-    </section>
-
-    <section class="block">
-      <h2>This happens with real money</h2>
-      <div class="cases">
-        <div class="case"><b>$24 million</b>Compound, 2024. One holder gathered votes over about three months and narrowly passed a payout to his own group's vault. It was later withdrawn.</div>
-        <div class="case"><b>$470,000</b>Build Finance DAO, 2022. One member collected enough votes to take the token contract, minting keys and treasury.</div>
-        <div class="case"><b>2 delegates</b>A study of 54 DAOs found a median of two delegates was enough to pass 50% of delegated votes.</div>
       </div>
     </section>
   </main>
