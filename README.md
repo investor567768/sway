@@ -324,6 +324,16 @@ Version 1 (first deploy, 10 Dec 2026, still live; its code is in this repository
 | Deploy `r/.../sway/guardeddao` | 1758185 | `xX8AHux5PUK+yGsf4TdiXJINivAEnft1XpSCdSL8Q3g=` |
 | Deploy `r/.../sway/playground` | 1761437 | `ayraT/9VZcYZsVuAyRaSvF6IVcewK2Q6l3mIlctECYc=` |
 
+## Sway's maths on Gno.land's own GovDAO (one-time check)
+
+GovDAO does not report to Sway, and there is no live Sway page for it. To test Sway's maths on a real DAO, we took GovDAO's public numbers from gno.land/r/gov/dao on 16 Dec 2026 and ran them through Sway's power package:
+
+- Members: 6, all in tier T1, 3 votes each (18 in total).
+- Rule: a proposal needs more than 66.66% of all voting power. Members who do not vote count against.
+- Result: Pass Number 4, Block Number 3, largest share 16.66%, verdict Green. No single member and no pair can decide alone.
+- A real match: proposal #23 passed with exactly 4 YES votes (66.67%).
+- At launch, GovDAO started with one member who then added the others by proposal. Run through Sway, that planned start gives Red; it turned Green as members joined.
+
 ## Limits
 
 - **One voting model.** Weighted votes, one pass rule, whole-vote hand-overs. Quorum, abstentions, vetoes and tiered caps are not modelled yet.
